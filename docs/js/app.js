@@ -1,13 +1,13 @@
-import { forms } from './islands.js';
+import { actor, roster } from './islands.js';
 import { reading } from './math.js';
-import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay, reviewCard, start, submit, typeNumber } from './session.js';
+import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay, reviewCard, setHero, start, submit, typeNumber } from './session.js';
 import { Notebook, key } from './storage.js';
 import { guide } from './hints.js';
-import { detail, gallery, growth, hangar, home, rest, results } from './base.js';
+import { detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch } from './base.js';
 import { practiceView, lessonVoice, message } from './practice.js';
 import { confirmReset, parents } from './parents.js';
 import { fx, readAloud, silence, stopSpeech, unlock } from './sound.js';
-import { interrupt, motion, playing, reduced, release, showFilm } from './cinema.js';
+import { discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops } from './cinema.js';
 const stage = document.querySelector('#stage');
 const notice = document.querySelector('#storage');
 const toast = document.querySelector('#toast');
@@ -15,6 +15,7 @@ const live = document.querySelector('#announce');
 const book = new Notebook();
 let p = book.state;
 let screen = 'home', selected = 0, region = 0, gear = 0;
+let fromBook = false, previewId = Math.max(0, p.hero);
 let trial;
 let spoken = false;
 let modelStep = null;
@@ -58,7 +59,7 @@ function lesson() {
     const ex = trial ?? m.current;
     const index = trial ? 0 : m.results.length - Number(!!ex.outcome);
     return {
-        ex, index, id: trial ? selected : p.ally, practice: !!trial, spoken, modelStep,
+        ex, index, id: trial ? selected : p.ally >= 0 ? p.ally : p.hero, practice: !!trial, spoken, modelStep,
         intro: !trial && ex.problem.op === 'は' && !p.visits[ex.problem.step] && index < 2
     };
 }
@@ -90,15 +91,18 @@ function render(focusAction = '', placed = false) {
         case 'hangar':
             view = hangar(p);
             break;
+        case 'heroes':
+            view = heroes(p, fromBook);
+            break;
         case 'book':
-            view = gallery(p, region);
+            view = gallery(p, region, moving);
             break;
         case 'card':
         case 'new':
-            view = detail(p, selected, screen === 'new');
+            view = detail(p, selected, screen === 'new', moving);
             break;
         case 'parent':
-            view = parents(p, cache);
+            view = parents(p, cache, previewId);
             break;
         case 'confirm':
             view = confirmReset();
@@ -111,6 +115,7 @@ function render(focusAction = '', placed = false) {
     const oldBox = Array.from(stage.querySelectorAll('.tenbox i'), e => e.className);
     const source = moving && screen === 'lesson' ? stage.querySelector('.loose i:last-child') : null;
     const from = source && location(source);
+    discardLoops();
     stage.innerHTML = view;
     if (oldBox.length && screen === 'lesson' && moving) {
         const cells = Array.from(stage.querySelectorAll('.tenbox i'));
@@ -128,22 +133,7 @@ function render(focusAction = '', placed = false) {
             }
         }
     }
-    const idle = stage.querySelector('.idle');
-    if (idle) {
-        idle.muted = true;
-        const still = () => {
-            if (idle.isConnected && idle.error) {
-                const img = document.createElement('img');
-                img.src = idle.poster;
-                img.className = 'backdrop';
-                img.alt = idle.getAttribute('aria-label') || 'レックス';
-                idle.replaceWith(img);
-            }
-        };
-        idle.addEventListener('error', still, { once: true });
-        if (!document.hidden)
-            void idle.play().catch(still);
-    }
+    startLoops();
     if (focusAction) {
         const el = stage.querySelector(`[data-go="${focusAction}"]:enabled`);
         (el || stage).focus({ preventScroll: true });
@@ -184,6 +174,12 @@ function showAnswer() {
         render();
     };
     modelTimer = window.setTimeout(tick, 410);
+}
+function celebrate(id, then) {
+    if (id < 0)
+        showFilm('roar', p.gear, p.settings, then);
+    else if (getCard(p, id))
+        showFilm('buddy', id, p.settings, then);
 }
 function solve(action, keyboard) {
     const l = lesson(), ex = l.ex;
@@ -230,7 +226,7 @@ function solve(action, keyboard) {
         if (!save())
             return;
         if (last) {
-            showFilm('roar', p.gear, p.settings, () => {
+            celebrate(p.hero, () => {
                 go('result');
                 if (motion(p.settings))
                     fx('arrive', p.settings);
@@ -326,7 +322,7 @@ function handle(action, keyboard = false) {
             go(cmd);
             break;
         case 'sound':
-            p.settings.sound = !p.settings.sound;
+            p.settings.sound = !p.settings.sound || !p.settings.volume;
             silence();
             if (p.settings.sound) {
                 if (!p.settings.volume)
@@ -336,21 +332,37 @@ function handle(action, keyboard = false) {
             }
             if (save()) {
                 const button = stage.querySelector('.sound');
-                const tmp = document.createElement('div');
-                tmp.innerHTML = home(p, false);
-                button.replaceWith(tmp.querySelector('.sound'));
+                button.outerHTML = soundSwitch(p);
                 if (keyboard)
                     stage.querySelector('.sound').focus();
             }
             break;
+        case 'hear':
         case 'roar':
-        case 'again':
-            showFilm('roar', p.gear, p.settings, () => {
+        case 'again': {
+            const id = cmd === 'hear' ? selected : p.hero;
+            celebrate(id, () => {
+                const { name, cry } = actor(p.gear, id);
                 if (!motion(p.settings))
-                    showToast(forms[p.gear][0] + '　ガオーッ！');
+                    showToast(name + '　' + cry);
                 moveLock();
             });
             break;
+        }
+        case 'heroes':
+            fromBook = screen === 'book';
+            go('heroes');
+            break;
+        case 'hero': {
+            const id = arg === 'rex' ? -1 : Number(arg);
+            if (!setHero(p, id) || !save())
+                return;
+            fx('lift', p.settings);
+            go('home');
+            live.textContent = actor(p.gear, id).name + 'が しゅやくに なったよ！';
+            moveLock();
+            break;
+        }
         case 'start': {
             const m = start(p);
             if (!save())
@@ -445,6 +457,10 @@ function handle(action, keyboard = false) {
         case 'jump':
             document.getElementById(arg)?.scrollIntoView({ behavior: motion(p.settings) ? 'smooth' : 'auto' });
             break;
+        case 'audition':
+            if (screen === 'parent')
+                showFilm('buddy', previewId, p.settings, () => moveLock(0), true);
+            break;
         case 'preview':
             // Previews never spend a ticket or change the current gear.
             showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
@@ -454,6 +470,7 @@ function handle(action, keyboard = false) {
                 return;
             book.reset();
             p = book.state;
+            previewId = 0;
             silence();
             go('home');
             showToast(book.status === 'saved' ? '記録を消しました。' : 'この画面の記録だけを消しました。');
@@ -470,7 +487,7 @@ function dispatch(action, keyboard = false, directKey = false) {
         return;
     unlock(p.settings);
     const id = serial;
-    const guarded = ['start', 'next', 'charge', 'draw', 'pair', 'wear', 'model', 'submit', 'reset', 'pick'];
+    const guarded = ['start', 'next', 'charge', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
     if (navigator.locks && guarded.includes(action.split('-')[0])) {
         void navigator.locks.request(key, () => { if (id === serial)
             handle(action, keyboard); });
@@ -494,7 +511,7 @@ document.addEventListener('keydown', e => {
         return;
     const focused = e.target.closest('button');
     if (e.key === 'Escape') {
-        const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : screen === 'confirm' ? 'parent' : screen === 'card' ? 'gallery' : 'home';
+        const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : screen === 'confirm' ? 'parent' : screen === 'card' || (screen === 'heroes' && fromBook) ? 'gallery' : 'home';
         if (screen !== 'home')
             dispatch(back, true);
         return;
@@ -529,6 +546,10 @@ stage.addEventListener('change', e => {
     const el = e.target;
     const value = Number(el.value), s = p.settings;
     switch (el.id) {
+        case 'buddy':
+            if (roster[value])
+                previewId = value;
+            return;
         case 'limit':
             s.limit = value;
             if (s.fixed > value)
@@ -575,15 +596,13 @@ window.addEventListener('storage', e => { if (e.key === key || e.key === null)
     syncState(); });
 window.addEventListener('pageshow', syncState);
 document.addEventListener('visibilitychange', () => {
-    const video = document.querySelector('.idle');
     if (document.hidden) {
         silence();
-        video?.pause();
+        pauseLoops();
     }
     else {
         syncState();
-        if (!playing() && video?.isConnected)
-            void video.play().catch(() => { });
+        resumeLoops();
     }
 });
 reduced.addEventListener('change', () => { if (p.settings.motion === 'system' && !playing())

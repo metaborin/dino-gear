@@ -1,6 +1,7 @@
 let ctx;
 let master;
-let roarBuffer;
+const calls = new Map();
+let callToken = 0;
 let call;
 let voice;
 let noise;
@@ -12,9 +13,6 @@ export function unlock(settings) {
             ctx = new AudioContext();
             master = ctx.createGain();
             master.connect(ctx.destination);
-            const audio = ctx;
-            void fetch('./media/roar.mp3').then(r => r.arrayBuffer()).then(buf => audio.decodeAudioData(buf))
-                .then(clip => { roarBuffer = clip; }).catch(() => { });
             noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
             const samples = noise.getChannelData(0);
             for (let i = 0; i < samples.length; i++)
@@ -26,6 +24,45 @@ export function unlock(settings) {
             master.gain.value = settings.volume / 100;
     }
     catch { /* Sound never blocks a mission. */ }
+}
+// Load only requested voices. A late decode must never play after skip or mute.
+export function prepareCall(id) {
+    if (!ctx)
+        return;
+    const audio = ctx;
+    if (!calls.has(id)) {
+        if (calls.size >= 4)
+            calls.delete(calls.keys().next().value);
+        const clip = fetch('./media/' + (id < 0 ? 'roar' : 'buddy' + id) + '.mp3')
+            .then(r => { if (!r.ok)
+            throw Error(); return r.arrayBuffer(); })
+            .then(bytes => audio.decodeAudioData(bytes))
+            .catch(() => { calls.delete(id); return undefined; });
+        calls.set(id, clip);
+    }
+    return calls.get(id);
+}
+function cry(id, speed) {
+    const token = ++callToken;
+    const start = ctx.currentTime;
+    void prepareCall(id)?.then(buffer => {
+        if (token !== callToken || !ctx || !master || document.hidden)
+            return;
+        const offset = (ctx.currentTime - start) * speed;
+        if (!buffer) {
+            note(114, 40, 1.65, .37, .36, 'triangle');
+            note(688, 188, 1.63, .31, .37, 'noise');
+        }
+        else if (offset < buffer.duration) {
+            call = ctx.createBufferSource();
+            call.buffer = buffer;
+            call.playbackRate.value = speed;
+            const gain = ctx.createGain();
+            gain.gain.value = .79;
+            call.connect(gain).connect(master);
+            call.start(0, offset);
+        }
+    });
 }
 function note(hz, endHz, duration, volume, delay = 0, shape = 'sine') {
     if (!ctx || !master)
@@ -58,6 +95,7 @@ function note(hz, endHz, duration, volume, delay = 0, shape = 'sine') {
     }
 }
 export function silence() {
+    callToken++;
     if (call) {
         try {
             call.stop();
@@ -99,19 +137,10 @@ export function fx(kind, settings, param = 0) {
             note(132, 131, .92, .26, .28, 'triangle');
             break;
         case 'roar':
-            if (roarBuffer) {
-                call = ctx.createBufferSource();
-                call.buffer = roarBuffer;
-                call.playbackRate.value = 1 - .026 * param;
-                const g = ctx.createGain();
-                g.gain.value = .79;
-                call.connect(g).connect(master);
-                call.start();
-            }
-            else {
-                note(114, 40, 1.84, .56, .41, 'triangle');
-                note(688, 188, 1.75, .44, .42, 'noise');
-            }
+            cry(-1, 1 - .026 * param);
+            break;
+        case 'buddy':
+            cry(param, 1);
             break;
         case 'equip':
             for (const time of [.51, .72, .90, 1.1]) {

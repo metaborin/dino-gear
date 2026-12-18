@@ -1,7 +1,9 @@
-import { forms, roster } from './islands.js';
+import { actor, forms, roster } from './islands.js';
 import { range } from './math.js';
 export const pad = (n) => String(n).padStart(2, '0');
 const icons = {
+    swap: '<path d="M3 7h18l-4-4m4 14H3l4 4"/>',
+    star: '<path d="m12 2 3 6.6 7 .8-5.1 5 1.3 7L12 18l-6.2 3.4 1.3-7-5.1-5 7-.8Z" fill="currentColor" stroke-width="1.2"/>',
     next: '<path d="m9 5 7 7-7 7"/>',
     back: '<path d="m15 5-7 7 7 7"/>',
     erase: '<path d="M9 5h12v14H9l-7-7Z M12 9l6 6m0-6-6 6"/>',
@@ -58,9 +60,22 @@ export const logo = `<h1 class="brand">
   </svg>
   <span class="subtitle">けいさんレスキュー</span>
 </h1>`;
-export const reel = (gear, animated) => animated ?
-    `<video class="backdrop idle" aria-label="${forms[gear][0]}" poster="./media/${forms[gear][4]}.webp" autoplay loop muted playsinline preload="auto" disablepictureinpicture src="./media/${forms[gear][4]}-idle.mp4"></video>`
-    : image(forms[gear][4], forms[gear][0], 'backdrop');
+function loop(file, still, alt, css) {
+    return `<video class="${css} idle" ${alt ? 'aria-label="' + alt + '"' : 'aria-hidden="true"'} poster="./media/${still}.webp" autoplay loop muted playsinline preload="auto" disablepictureinpicture src="./media/${file}.mp4"></video>`;
+}
+export function reel(gear, animated, id = -1) {
+    const { name, file } = actor(gear, id);
+    const css = 'backdrop' + (id >= 0 ? ' buddy-view' : '');
+    return animated ? loop(file + '-idle', file, name, css) : image(file, name, css);
+}
+// Only the large profile needs the full-resolution loop. The grid and support badge
+// use small, square videos to keep simultaneous decoders light on tablets.
+export function portrait(id, animated, large = false, css = '') {
+    const still = 'ally' + id;
+    if (!animated)
+        return image(still, '', css);
+    return loop('buddy' + id + (large ? '-idle' : '-card'), large ? 'buddy' + id : still, '', css + (large ? ' full-view' : ''));
+}
 export function sparkles(n = 24) {
     return `<div class="sparks" aria-hidden="true">${range(n).map(i => `<i style="--angle:${i * 360 / n}deg;--delay:${i % 4 * .04}s;--travel:${80 + (i * 29) % 114}px"></i>`).join('')}</div>`;
 }

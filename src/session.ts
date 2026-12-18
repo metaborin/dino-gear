@@ -26,7 +26,7 @@ export type Player = {
   version: 1; revision: number; nextId: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
   reviews: Review[]; reports: Report[]; active?: Mission;
-  queue: Ticket[]; cards: Card[]; ally: number; used: number; gear: number;
+  queue: Ticket[]; cards: Card[]; ally: number; hero: number; used: number; gear: number;
 };
 
 export function newPlayer(): Player {
@@ -34,7 +34,7 @@ export function newPlayer(): Player {
     version:1, revision:0, nextId:1, days:[], stage:0,
     settings:{limit:levels.length-1, fixed:-1, sound:false, volume:50, motion:'system'},
     streak:levels.map(()=>0), visits:levels.map(()=>0),
-    reviews:[], reports:[], queue:[], cards:[], ally:-1, used:0, gear:0
+    reviews:[], reports:[], queue:[], cards:[], ally:-1, hero:-1, used:0, gear:0
   };
 }
 
@@ -49,6 +49,13 @@ export function nextSlot(player: Player, today: string) {
 export const level = (p: Player) => Math.floor(p.used/3);
 export const cores = (p: Player) => Math.min(p.days.length,6)-p.used;
 export const getCard = (p: Player, id=p.ally) => p.cards.find(c=>c.id===id);
+// The home star is independent of the support card earning trips and of Rex's gear.
+// -1 always means Rex in his currently equipped form. Card zero is a real choice.
+export function setHero(p: Player, id: number) {
+  if (!Number.isInteger(id) || (id!==-1 && !getCard(p,id))) return false;
+  p.hero=id;
+  return true;
+}
 export const focus = (p: Player) => Math.min(p.settings.limit,p.settings.fixed<0?p.stage:p.settings.fixed);
 export const isClear = (run: Mission) => run.results.length===5;
 export const companionRank = (c: Card) => c.trips>=6?2:c.trips>=3?1:0;

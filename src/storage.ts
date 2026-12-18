@@ -32,6 +32,8 @@ export function parse(raw: string): Player | undefined {
       && int(card.trips) && bool(card.checked))) return;
     const ids=new Set(p.cards.map(c=>c.id));
     if (ids.size!==p.cards.length || (p.ally!==-1 && !ids.has(p.ally))) return;
+    // Existing v1 saves predate the home picker. Only repair this optional preference.
+    if (!ids.has(p.hero)) p.hero=-1;
     if (![...p.cards,...p.queue].every((c,i)=>c.day===p.days[i] && validProblem(c.problem))) return;
     if (!p.reports.every(r=>day(r.day) && int(r.id) && validStep(r.step) && int(r.slot,17) &&
       int(r.ally,17,-1) && r.results.length===5 && r.results.every(result))) return;

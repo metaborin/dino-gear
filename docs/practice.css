@@ -298,3 +298,10 @@
  .learning .blocks{font-size:min(8.2cqw,7.3svh)}
  .learning{padding:4px 2% 9px;gap:2%}
 }
+
+.family .preview-buddy{grid-template-columns:minmax(0,1fr) auto;max-width:630px;align-items:end}
+.preview-buddy .secondary{font-size:17px;min-height:48px;padding:8px 17px}
+@container(max-width:520px){
+ .family .preview-buddy{grid-template-columns:1fr;gap:10px}
+ .preview-buddy select{font-size:16px}
+}

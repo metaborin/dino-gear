@@ -1,5 +1,5 @@
 import {equation,levels,type Result} from './math.js';
-import {forms,goals,zones} from './islands.js';
+import {forms,goals,roster,zones} from './islands.js';
 import {focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
 import {button as b,image,pad,statusBar,svg} from './ui.js';
@@ -16,7 +16,7 @@ function selectLevel(id:string,selected:number,label:string,max:number,auto=fals
   if (auto) options.unshift(`<option value="-1" ${selected===-1?'selected':''}>おまかせ（進み具合に合わせる）</option>`);
   return `<label>${label}<select id="${id}">${options.join('')}</select></label>`;
 }
-export function parents(p:Player,cache:string) {
+export function parents(p:Player,cache:string,previewId:number) {
   const {settings:v,active,reports}=p;
   const latest=reports[0],review=nextReview(p);
   const n=focus(p);
@@ -69,13 +69,20 @@ export function parents(p:Player,cache:string) {
        ${b('preview-pod-0',image('pod')+svg('play')+'カプセル開封')}
        ${[1,2].map(i=>b('preview-equip-'+i,image(forms[i][4])+svg('play')+forms[i][0]+'に進化')).join('')}
      </div>
-      <h3>救助の場面</h3>
+     <h3>仲間の動きと鳴き声</h3>
+     <p>まだ出会っていない仲間も、ここで試せます。${v.sound&&v.volume?'':'声を聞くには「効果音と恐竜の声」をオンにして音量を上げてください。'}</p>
+     <div class="settings preview-buddy"><label>仲間を選ぶ<select id="buddy">
+       ${roster.map(([name],i)=>`<option value="${i}" ${i===previewId?'selected':''}>${pad(i+1)}　${name}</option>`).join('')}
+     </select></label>
+     ${b('audition',svg('play')+'再生する','secondary')}</div>
+     <h3>救助の場面</h3>
      <div class="clips">${zones.map((name,i)=>b('preview-rescue-'+i,image('zone'+i)+svg('play')+name)).join('')}</div>
     </section>
     <section id="data">
      <h2>ごほうびと保存</h2>
      <p>その日最初の５問を、ヒントや見本を使っても最後まで取り組めば達成です。ガチャ券は集めた日数で18日目まで、コアは６日目まで。休んでも失いません。各地域６体は重複せず、残った仲間から同じ確率で選びます。課金と広告はありません。</p>
      <p>コアを３個入れるとジェット、６個でソーラー装備が開きます。仲間のカードは同行３日で銀、６日で金。カードの式を１回目に自力で正解すると印がつきます。</p>
+     <p>ホームの「しゅやくを えらぶ」や、手に入れた仲間のカードで主役を交代できます。主役はホームとクリアの演出に登場します。「いっしょに いく」で選ぶサポート役や、レックスの装備は別々に保存されます。</p>
      <p>１ブラウザーに１人分を保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>
      <p id="offline">${cache}</p>
      ${b('confirm','このブラウザーの記録を消す','delete')}

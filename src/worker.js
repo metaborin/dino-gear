@@ -3,14 +3,37 @@ const base = self.registration.scope;
 const prefix = 'dino-gear-' + new URL(base).pathname + '-';
 const cacheName = prefix + BUILD;
 const paths = new Set(FILES.map(path => new URL(path,base).href));
+// Copy only byte-identical local media from the previous version. Never
+// trust a filename alone, and never delete the previous cache on failure.
+async function reuse(file,previous,cache) {
+  if (!previous || !MEDIA[file] || !self.crypto?.subtle) return false;
+  const url=new URL(file,base).href;
+  try {
+    const item=await previous.match(url);
+    if (!item || item.status!==200) return false;
+    const hash=await self.crypto.subtle.digest('SHA-256',await item.clone().arrayBuffer());
+    const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+    if (hex!==MEDIA[file]) return false;
+    await cache.put(url,item);
+    return true;
+  } catch { return false; }
+}
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache = await caches.open(cacheName);
     try {
+      const last=(await caches.keys()).filter(k=>k.startsWith(prefix) && k!==cacheName).pop();
+      const previous=last?await caches.open(last):null;
       // Complete the whole version before it can be used offline.
       for (let n=0; n<FILES.length; n+=6) {
-        await cache.addAll(FILES.slice(n,n+6).map(file=>new Request(new URL(file,base),{cache:'reload'})));
+        const batch=FILES.slice(n,n+6);
+        const copied=await Promise.all(batch.map(file=>reuse(file,previous,cache)));
+        const fresh=batch.filter((_,i)=>!copied[i]);
+        if (fresh.length) await cache.addAll(fresh.map(file=>new Request(new URL(file,base),{cache:'reload'})));
       }
+      // Activate a completed update even if an old home tab is still open.
+      // The page itself is never reloaded in the middle of an exercise.
+      await self.skipWaiting();
     } catch (err) {
       await caches.delete(cacheName);
       throw err;

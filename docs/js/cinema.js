@@ -1,5 +1,5 @@
-import { forms, zones } from './islands.js';
-import { fx, silence } from './sound.js';
+import { actor, zones } from './islands.js';
+import { fx, prepareCall, silence } from './sound.js';
 import { svg } from './ui.js';
 const dialog = document.querySelector('#cinema');
 const panel = document.querySelector('#picture');
@@ -13,20 +13,60 @@ skip.onclick = () => finish();
 dialog.oncancel = (e) => { e.preventDefault(); finish(); };
 export function interrupt() { if (dialog.open)
     finish(true); }
+// Every loop is muted, including the thumbnails. Stop all of them while a
+// full-screen movie is playing. Explicitly release a previous screen's decoders.
+const loops = () => document.querySelectorAll('#stage video.idle');
+function play(element) {
+    if (!element.isConnected || playing() || document.hidden || element.ended)
+        return;
+    void element.play().catch(() => { });
+}
+export function discardLoops() {
+    for (const element of loops()) {
+        element.onerror = null;
+        element.pause();
+        element.removeAttribute('src');
+        element.load();
+    }
+}
+export function startLoops() {
+    for (const element of loops()) {
+        element.muted = element.defaultMuted = true;
+        element.onerror = () => {
+            if (!element.isConnected)
+                return;
+            const still = document.createElement('img');
+            still.src = element.poster;
+            still.className = element.className;
+            still.alt = element.getAttribute('aria-label') || '';
+            element.replaceWith(still);
+        };
+        if (element.error)
+            element.onerror(new Event('error'));
+        else
+            play(element);
+    }
+}
+export function pauseLoops() { for (const video of loops())
+    video.pause(); }
+export function resumeLoops() { for (const video of loops())
+    play(video); }
 export function showFilm(kind, gear, s, then, preview = false) {
     if (playing())
         return;
     const pod = kind === 'pod', rescue = kind === 'rescue';
-    const [name, , , , file] = forms[gear];
+    const buddy = kind === 'buddy', cries = buddy || kind === 'roar';
+    const { name, file, cry } = buddy ? actor(0, gear) : actor(gear);
+    silence();
+    if (cries && s.sound && s.volume)
+        void prepareCall(buddy ? gear : -1);
     if (!(motion(s) || preview) || !dialog.showModal) {
-        if (kind === 'roar')
-            fx('roar', s, gear);
+        if (cries)
+            fx(kind, s, gear);
         then();
         return;
     }
-    silence();
-    const idle = document.querySelector('.idle');
-    idle?.pause();
+    pauseLoops();
     let active = true;
     let started = false;
     const video = document.createElement('video');
@@ -35,11 +75,11 @@ export function showFilm(kind, gear, s, then, preview = false) {
     video.disablePictureInPicture = true;
     const stillName = pod ? 'pod' : rescue ? 'zone' + gear : file;
     video.poster = './media/' + stillName + '.webp';
-    const src = pod || rescue ? stillName : file + '-' + kind;
+    const src = pod || rescue ? stillName : file + '-' + (buddy ? 'roar' : kind);
     video.src = './media/' + src + '.mp4';
     dialog.className = kind;
     panel.replaceChildren(video);
-    caption.innerHTML = rescue ? zones[gear] : pod ? 'カプセル オープン！' : kind === 'roar' ? name + ' <span>ガオーッ！</span>' : name + '<span>に しんか！</span>';
+    caption.innerHTML = rescue ? zones[gear] : pod ? 'カプセル オープン！' : cries ? name + ' <span>' + cry + '</span>' : name + '<span>に しんか！</span>';
     skip.innerHTML = 'とばす' + svg('next');
     dialog.showModal();
     const playSound = () => {
@@ -63,10 +103,10 @@ export function showFilm(kind, gear, s, then, preview = false) {
         panel.replaceChildren();
         silence();
         dialog.close();
-        if (idle?.isConnected)
-            void idle.play().catch(() => { });
         if (!cancel)
             then();
+        if (!playing())
+            resumeLoops();
     };
     const fail = () => {
         if (!active || fallback)

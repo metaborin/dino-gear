@@ -1,18 +1,18 @@
-import {forms} from './islands.js';
+import {actor,roster} from './islands.js';
 import {reading} from './math.js';
 import {
   advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay,
-  reviewCard, start, submit, typeNumber, type Exercise
+  reviewCard, setHero, start, submit, typeNumber, type Exercise
 } from './session.js';
 import {Notebook,key} from './storage.js';
 import {guide} from './hints.js';
-import {detail, gallery, growth, hangar, home, rest, results} from './base.js';
+import {detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch} from './base.js';
 import {practiceView, lessonVoice, message, type Lesson} from './practice.js';
 import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
-import {interrupt, motion, playing, reduced, release, showFilm, type Film} from './cinema.js';
+import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops, type Film} from './cinema.js';
 
-type Screen='home'|'lesson'|'result'|'rest'|'growth'|'hangar'|'book'|'card'|'new'|'parent'|'confirm';
+type Screen='home'|'lesson'|'result'|'rest'|'growth'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
 const stage=document.querySelector<HTMLElement>('#stage')!;
 const notice=document.querySelector<HTMLElement>('#storage')!;
 const toast=document.querySelector<HTMLElement>('#toast')!;
@@ -20,6 +20,7 @@ const live=document.querySelector<HTMLElement>('#announce')!;
 const book=new Notebook();
 let p=book.state;
 let screen: Screen='home', selected=0, region=0, gear=0;
+let fromBook=false,previewId=Math.max(0,p.hero);
 let trial: Exercise | undefined;
 let spoken=false;
 let modelStep:number|null=null;
@@ -57,7 +58,7 @@ function lesson(): Lesson {
   const ex=trial??m!.current;
   const index=trial?0:m!.results.length-Number(!!ex.outcome);
   return {
-    ex, index, id:trial?selected:p.ally, practice:!!trial, spoken, modelStep,
+    ex, index, id:trial?selected:p.ally>=0?p.ally:p.hero, practice:!!trial, spoken, modelStep,
     intro:!trial && ex.problem.op==='は' && !p.visits[ex.problem.step] && index<2
   };
 }
@@ -76,9 +77,10 @@ function render(focusAction='',placed=false) {
     case 'rest': view=rest(p,moving);break;
     case 'growth': view=growth(p,gear,moving,placed);break;
     case 'hangar': view=hangar(p);break;
-    case 'book': view=gallery(p,region);break;
-    case 'card': case 'new': view=detail(p,selected,screen==='new');break;
-    case 'parent': view=parents(p,cache);break;
+    case 'heroes': view=heroes(p,fromBook);break;
+    case 'book': view=gallery(p,region,moving);break;
+    case 'card': case 'new': view=detail(p,selected,screen==='new',moving);break;
+    case 'parent': view=parents(p,cache,previewId);break;
     case 'confirm': view=confirmReset();break;
   }
   const location = (el:Element) => {
@@ -88,6 +90,7 @@ function render(focusAction='',placed=false) {
   const oldBox=Array.from(stage.querySelectorAll('.tenbox i'),e=>e.className);
   const source=moving && screen==='lesson'?stage.querySelector('.loose i:last-child'):null;
   const from=source && location(source);
+  discardLoops();
   stage.innerHTML=view;
   if (oldBox.length && screen==='lesson' && moving) {
     const cells=Array.from(stage.querySelectorAll<HTMLElement>('.tenbox i'));
@@ -105,20 +108,7 @@ function render(focusAction='',placed=false) {
       }
     }
   }
-  const idle=stage.querySelector<HTMLVideoElement>('.idle');
-  if (idle) {
-    idle.muted=true;
-    const still=()=>{
-      if (idle.isConnected && idle.error) {
-        const img=document.createElement('img');
-        img.src=idle.poster; img.className='backdrop';
-        img.alt=idle.getAttribute('aria-label')||'レックス';
-        idle.replaceWith(img);
-      }
-    };
-    idle.addEventListener('error',still,{once:true});
-    if (!document.hidden) void idle.play().catch(still);
-  }
+  startLoops();
   if (focusAction) {
     const el=stage.querySelector<HTMLElement>(`[data-go="${focusAction}"]:enabled`);
     (el||stage).focus({preventScroll:true});
@@ -154,6 +144,11 @@ function showAnswer() {
   modelTimer=window.setTimeout(tick,410);
 }
 
+function celebrate(id:number,then:()=>void) {
+  if (id<0) showFilm('roar',p.gear,p.settings,then);
+  else if (getCard(p,id)) showFilm('buddy',id,p.settings,then);
+}
+
 function solve(action:string, keyboard:boolean) {
   const l=lesson(),ex=l.ex;
   const m=p.active;
@@ -178,7 +173,7 @@ function solve(action:string, keyboard:boolean) {
     advance(p);
     if (!save()) return;
     if (last) {
-      showFilm('roar',p.gear,p.settings,()=>{
+      celebrate(p.hero,()=>{
         go('result');
         if (motion(p.settings)) fx('arrive',p.settings);
         moveLock(360);
@@ -232,7 +227,7 @@ function handle(action:string,keyboard=false) {
   switch (cmd) {
     case 'home': case 'rest': case 'parent': case 'confirm': go(cmd);break;
     case 'sound':
-      p.settings.sound=!p.settings.sound;
+      p.settings.sound=!p.settings.sound || !p.settings.volume;
       silence();
       if (p.settings.sound) {
         if (!p.settings.volume) p.settings.volume=50;
@@ -240,17 +235,29 @@ function handle(action:string,keyboard=false) {
       }
       if (save()) {
         const button=stage.querySelector<HTMLButtonElement>('.sound')!;
-        const tmp=document.createElement('div');
-        tmp.innerHTML=home(p,false);
-        button.replaceWith(tmp.querySelector('.sound')!);
+        button.outerHTML=soundSwitch(p);
         if (keyboard) stage.querySelector<HTMLButtonElement>('.sound')!.focus();
       }
       break;
-    case 'roar': case 'again':
-      showFilm('roar',p.gear,p.settings,()=>{
-        if (!motion(p.settings)) showToast(forms[p.gear][0]+'　ガオーッ！');
+    case 'hear': case 'roar': case 'again': {
+      const id=cmd==='hear'?selected:p.hero;
+      celebrate(id,()=>{
+        const {name,cry}=actor(p.gear,id);
+        if (!motion(p.settings)) showToast(name+'　'+cry);
         moveLock();
-      });break;
+      });
+      break;
+    }
+    case 'heroes': fromBook=screen==='book';go('heroes');break;
+    case 'hero': {
+      const id=arg==='rex'?-1:Number(arg);
+      if (!setHero(p,id)||!save()) return;
+      fx('lift',p.settings);
+      go('home');
+      live.textContent=actor(p.gear,id).name+'が しゅやくに なったよ！';
+      moveLock();
+      break;
+    }
     case 'start': {
       const m=start(p);
       if (!save()) return;
@@ -297,13 +304,16 @@ function handle(action:string,keyboard=false) {
       trial=exercise(card.problem);go('lesson');break;
     }
     case 'jump': document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
+    case 'audition':
+      if (screen==='parent') showFilm('buddy',previewId,p.settings,()=>moveLock(0),true);
+      break;
     case 'preview':
       // Previews never spend a ticket or change the current gear.
       showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true); break;
     case 'reset':
       if (screen!=='confirm') return;
       book.reset();
-      p=book.state;silence();go('home');
+      p=book.state;previewId=0;silence();go('home');
       showToast(book.status==='saved'?'記録を消しました。':'この画面の記録だけを消しました。');
       break;
   }
@@ -318,7 +328,7 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['start','next','charge','draw','pair','wear','model','submit','reset','pick'];
+  const guarded=['start','next','charge','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
     void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);
@@ -333,7 +343,7 @@ document.addEventListener('keydown',e=>{
   if (playing()) return;
   const focused=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (e.key==='Escape') {
-    const back=screen==='lesson'?(trial?'galleryBack':'pause'):screen==='confirm'?'parent':screen==='card'?'gallery':'home';
+    const back=screen==='lesson'?(trial?'galleryBack':'pause'):screen==='confirm'?'parent':screen==='card'||(screen==='heroes'&&fromBook)?'gallery':'home';
     if (screen!=='home') dispatch(back,true);
     return;
   }
@@ -359,6 +369,7 @@ stage.addEventListener('change',e=>{
   const el=e.target as HTMLInputElement|HTMLSelectElement;
   const value=Number(el.value),s=p.settings;
   switch (el.id) {
+    case 'buddy': if (roster[value]) previewId=value;return;
     case 'limit':
       s.limit=value;
       if (s.fixed>value) s.fixed=value;
@@ -387,13 +398,8 @@ function syncState() {
 window.addEventListener('storage',e=>{if (e.key===key || e.key===null) syncState();});
 window.addEventListener('pageshow',syncState);
 document.addEventListener('visibilitychange',()=>{
-  const video=document.querySelector<HTMLVideoElement>('.idle');
-  if (document.hidden) {
-    silence();video?.pause();
-  } else {
-    syncState();
-    if (!playing() && video?.isConnected) void video.play().catch(()=>{});
-  }
+  if (document.hidden) {silence();pauseLoops();}
+  else {syncState();resumeLoops();}
 });
 reduced.addEventListener('change',()=>{if (p.settings.motion==='system'&&!playing()) render();});
 

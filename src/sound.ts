@@ -2,7 +2,8 @@ import type {Settings} from './session.js';
 
 let ctx: AudioContext | undefined;
 let master: GainNode | undefined;
-let roarBuffer: AudioBuffer | undefined;
+const calls=new Map<number,Promise<AudioBuffer|undefined>>();
+let callToken=0;
 let call: AudioBufferSourceNode | undefined;
 let voice: SpeechSynthesisUtterance | undefined;
 let noise: AudioBuffer | undefined;
@@ -14,9 +15,6 @@ export function unlock(settings: Settings) {
       ctx=new AudioContext();
       master=ctx.createGain();
       master.connect(ctx.destination);
-      const audio=ctx;
-      void fetch('./media/roar.mp3').then(r=>r.arrayBuffer()).then(buf=>audio.decodeAudioData(buf))
-        .then(clip=>{roarBuffer=clip;}).catch(()=>{});
       noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
       const samples=noise.getChannelData(0);
       for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
@@ -24,6 +22,39 @@ export function unlock(settings: Settings) {
     if (ctx.state==='suspended') void ctx.resume().catch(()=>{});
     if (master) master.gain.value=settings.volume/100;
   } catch { /* Sound never blocks a mission. */ }
+}
+
+// Load only requested voices. A late decode must never play after skip or mute.
+export function prepareCall(id:number) {
+  if (!ctx) return;
+  const audio=ctx;
+  if (!calls.has(id)) {
+    if (calls.size>=4) calls.delete(calls.keys().next().value!);
+    const clip=fetch('./media/'+(id<0?'roar':'buddy'+id)+'.mp3')
+      .then(r=>{ if (!r.ok) throw Error(); return r.arrayBuffer(); })
+      .then(bytes=>audio.decodeAudioData(bytes))
+      .catch(()=>{calls.delete(id);return undefined;});
+    calls.set(id,clip);
+  }
+  return calls.get(id);
+}
+function cry(id:number,speed:number) {
+  const token=++callToken;
+  const start=ctx!.currentTime;
+  void prepareCall(id)?.then(buffer=>{
+    if (token!==callToken || !ctx || !master || document.hidden) return;
+    const offset=(ctx.currentTime-start)*speed;
+    if (!buffer) {
+      note(114,40,1.65,.37,.36,'triangle'); note(688,188,1.63,.31,.37,'noise');
+    } else if (offset<buffer.duration) {
+      call=ctx.createBufferSource();
+      call.buffer=buffer;
+      call.playbackRate.value=speed;
+      const gain=ctx.createGain(); gain.gain.value=.79;
+      call.connect(gain).connect(master);
+      call.start(0,offset);
+    }
+  });
 }
 
 function note(hz:number, endHz:number, duration:number, volume:number, delay=0, shape:OscillatorType|'noise'='sine') {
@@ -53,6 +84,7 @@ function note(hz:number, endHz:number, duration:number, volume:number, delay=0, 
 }
 
 export function silence() {
+  callToken++;
   if (call) { try { call.stop(); } catch { /* already ended */ } call=undefined; }
   if (ctx && master) {
     master.disconnect();
@@ -62,7 +94,7 @@ export function silence() {
   stopSpeech();
 }
 
-type Sound='tap'|'start'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar';
+type Sound='tap'|'start'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
 export function fx(kind:Sound, settings:Settings, param=0) {
   if (!settings.sound || !ctx || !master || !settings.volume) return;
   master.gain.value=settings.volume/100;
@@ -77,16 +109,8 @@ export function fx(kind:Sound, settings:Settings, param=0) {
     case 'arrive':
       [392,523,659,784,1046,1318].forEach((h,i)=>note(h,h,.65,.12,.067*i));
       note(132,131,.92,.26,.28,'triangle'); break;
-    case 'roar':
-      if (roarBuffer) {
-        call=ctx.createBufferSource();
-        call.buffer=roarBuffer;
-        call.playbackRate.value=1-.026*param;
-        const g=ctx.createGain(); g.gain.value=.79;
-        call.connect(g).connect(master);
-        call.start();
-      } else { note(114,40,1.84,.56,.41,'triangle'); note(688,188,1.75,.44,.42,'noise'); }
-      break;
+    case 'roar': cry(-1,1-.026*param);break;
+    case 'buddy': cry(param,1);break;
     case 'equip':
       for (const time of [.51,.72,.90,1.1]) {
         note(1230,70,.27,.45,time-.033,'noise');
