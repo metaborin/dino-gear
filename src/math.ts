@@ -22,7 +22,8 @@ export type Problem = {
   c?: number;
 };
 export type Outcome = 'self' | 'help' | 'model';
-export type Result = { problem: Problem; outcome: Outcome };
+// Pre-adaptive results did not retain the number of incorrect attempts.
+export type Result = { problem: Problem; outcome: Outcome; wrong?: number };
 export type Random = () => number;
 
 export const range = (n: number) => Array.from({length:n}, (_, i) => i);

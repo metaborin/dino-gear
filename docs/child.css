@@ -332,3 +332,22 @@
  .plan-list li{grid-template-columns:4.2em 1fr auto;gap:.3em;font-size:14px;padding-inline:0}
  .family .plan-note summary{font-size:15px}
 }
+
+/* Family-only breakdown uses the same shares as the five-question sampler. */
+.family .plan-note .next-review{padding:.45em .7em;background:#fff7df;border-inline-start:4px solid #d5920c;color:#653f0a}
+.family .topic-shares{list-style:none;display:grid;gap:13px;margin:.9em 0 1.2em;padding:0}
+.topic-shares li>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:.1em .55em;line-height:1.45}
+.topic-shares li span{font-weight:700}
+.topic-shares li b{margin-left:auto;font-variant-numeric:tabular-nums;color:#005b59}
+.topic-shares li small{background:#fff1ce;color:#784406;font-weight:700;padding:.1em .55em;border-radius:6px}
+.topic-shares .share-track{height:9px;margin-top:.3em;border-radius:6px;background:#d7eae9;overflow:hidden}
+.topic-shares .share-track i{height:100%;display:block;background:#087e80;border-radius:inherit}
+.topic-shares .extra .share-track i{background:#b46c09}
+@media(max-width:520px){
+ .topic-shares li>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:14px}
+ .topic-shares li small{grid-area:2/1;justify-self:start}
+ .topic-shares li b{grid-area:1/2}
+ .family .plan-note .next-review{padding:.4em .5em}
+ .next-review b{display:inline-block}
+ .answers-list span:last-child{max-width:7em;text-align:right}
+}

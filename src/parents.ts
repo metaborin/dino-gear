@@ -1,13 +1,14 @@
 import {equation,levels,type Result} from './math.js';
 import {forms,goals,grades,members,rarities,rarity,regions,roster,zones} from './islands.js';
 import {dateLabel,localDay,schoolLimit,schoolPlan} from './calendar.js';
+import {mixPlan} from './adaptive.js';
 import {byDate,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
 import {button as b,image,pad,statusBar,svg} from './ui.js';
 
 function detail(results:Result[]) {
   const rows=results.map((r,i)=>
-    `<li><span>${i+1}問目</span><b>${equation(r.problem)}</b><span>${{self:'自分で',help:'手助けあり',model:'見本を見た'}[r.outcome]}</span></li>`).join('');
+    `<li><span>${i+1}問目</span><b>${equation(r.problem)}</b><span>${{self:'自分で',help:r.wrong?'解き直して正解':'手助けあり',model:'見本を見た'}[r.outcome]}</span></li>`).join('');
   return `<ol class="answers-list">${rows}</ol>`;
 }
 const levelLabel=(step:number)=>levels[step][0]+'　'+levels[step][1];
@@ -15,17 +16,34 @@ const levelLabel=(step:number)=>levels[step][0]+'　'+levels[step][1];
 function selectLevel(id:string,selected:number,label:string,max:number,auto=false) {
   const options=levels.slice(0,max+1).map((row,i)=>`<option value="${i}" ${selected===i?'selected':''}>${levelLabel(i)}　${row[2]}</option>`);
   if (auto) options.unshift(
-    `<option value="-1" ${selected===-1?'selected':''}>おまかせ（日付に合わせて混ぜる）</option>`,
+    `<option value="-1" ${selected===-1?'selected':''}>おまかせ（日付と学習記録で選ぶ）</option>`,
     `<option value="-2" ${selected===-2?'selected':''}>順番に練習（正解に合わせて進む）</option>`);
   return `<label>${label}<select id="${id}">${options.join('')}</select></label>`;
 }
 function schedule(p:Player,day:string) {
-  const estimated=schoolLimit(day),cap=Math.min(estimated,p.settings.limit);
+  const estimated=schoolLimit(day);
+  const {limit:cap,shares,needs,review}=mixPlan(p,day);
+  const breakdown=shares.map((amount,i)=>({amount,i})).sort((a,b)=>b.amount-a.amount||b.i-a.i).map(({amount,i})=>{
+    const due=review?.problem.step===i;
+    const note=due?(review.wrong?'解き直し':'復習'):needs[i]>=.15?'練習多め':'';
+    const width=amount/10;
+    return `<li class="${note?'extra':''}">
+      <div><span>${levels[i][1]}</span>${note?`<small>${note}</small>`:''}<b>${width}%</b></div>
+      <div class="share-track" aria-hidden="true"><i style="width:${width}%"></i></div>
+    </li>`;
+  });
   const rows=schoolPlan.map(([month,date],i)=>`<li class="${i<=cap?'included':''}"><b>${month}月${date}日</b>
     <span>${levels[i][1]}</span><small>${i<=cap?'出題中':i>p.settings.limit?'上限外':'これから'}</small></li>`);
   return `<div class="plan-note"><h3>${dateLabel(day)}の「おまかせ」</h3>
     <p>出題範囲は${cap?`「５までの数」から「${levels[cap][1]}」までの<strong>${cap+1}単元</strong>`:'「５までの数」だけ'}です。${cap<estimated?'ご家庭で設定した上限に合わせています。':''}</p>
-    <p>この範囲から、同じ式が重ならないようにランダムに５問選びます。復習する問題があれば１問入れます。</p>
+    <p>${cap?'最近習った単元や、間違いが続いた単元を多めに選びます。':''}１回５問で、同じ式は重なりません。</p>
+    ${review?`<p class="next-review"><b>${review.wrong?'次に解き直す式':'次の復習'}</b>　${equation(review.problem,false)}</p>`:''}
+    <details><summary>単元ごとの出題割合を見る</summary>
+      <p>${cap?'今の日付と学習記録で、何度も５問を選んだときの平均です。１回ごとの内訳は変わります。':'今は「５までの数」から５問を選びます。'}</p>
+      <ol class="topic-shares" aria-label="おまかせの出題割合">${breakdown.join('')}</ol>
+      <p>直近30回の練習から、単元ごとに最新の８問までを参考にします。ヒントだけを使った場合より、間違えた場合に出題を増やします。自力で正解が続くと、元の割合に近づきます。</p>
+      <p>復習する式があれば、５問のうち１問に入れます。間違えた式を先に選び、自力で解けたら復習の候補から外します。</p>
+    </details>
     <details><summary>日付ごとに増える単元を見る</summary>
       <ol class="plan-list">${rows.join('')}</ol>
       <p>東京書籍『新編 新しい算数』１年の年間指導計画（令和６年２月版）を参考に、アプリで練習を始める日を決めています。学校ごとに時期は異なります。端末の日付を使い、４月１日から新しい年度になります。</p>
@@ -54,7 +72,7 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
      ${pending.map(m=>`<div class="in-progress"><h3>途中　${m.mixDay?'おまかせ　'+dateLabel(m.mixDay)+'開始':(m.manual?'単元別　':'通常　')+levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem,false)} です。</p></div>`).join('')}
      ${latest?`<h3>直近の５問　${latest.day}</h3>
        <div class="stats">${['自分で','手助けあり','見本を見た'].map((x,i)=>`<div><span>${x}</span><strong>${counts[i]}<small> 問</small></strong></div>`).join('')}</div>
-       <p>「自分で」は初回に追加ヒントなしで正解。「手助けあり」はヒントや再挑戦で正解。「見本を見た」は完成した式を確認した問題です。</p>`:'<p>１回５問を終えると、式ごとの記録がここに残ります。</p>'}
+       <p>「自分で」はヒントなしで１回目に正解した問題です。「手助けあり」にはヒントを使った問題と、解き直して正解した問題が含まれます。「見本を見た」は完成した式を確認した問題です。</p>`:'<p>１回５問を終えると、式ごとの記録がここに残ります。</p>'}
      ${where?`<div class="guidance"><strong>${review?'次の復習候補':'振り返り'}　${equation(where,false)}</strong>
       <p>${suggestion(where)}</p></div>`:''}
      ${latest?`<h3>履歴（直近30回）</h3><p>数字の順は「自分で ／ 手助けあり ／ 見本を見た」です。図鑑の復習ではこの記録は変わりません。</p>${log}`:''}

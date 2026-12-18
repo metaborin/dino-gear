@@ -1,5 +1,6 @@
 import { answer, choose, expression, levels, options, warmup } from './math.js';
-import { localDay, mixQuestions, schoolLimit } from './calendar.js';
+import { localDay, schoolLimit } from './calendar.js';
+import { mixPlan, mixQuestions, mixReview } from './adaptive.js';
 export { localDay } from './calendar.js';
 import { goals, members, regionOf, regions, roster, weight } from './islands.js';
 export function newPlayer() {
@@ -40,6 +41,8 @@ export const continuation = (p) => p.active ?? p.paused.at(-1);
 export const isClear = (run) => run.results.length === 5;
 export const companionRank = (c) => c.trips >= 6 ? 2 : c.trips >= 3 ? 1 : 0;
 export function nextReview(p, unit) {
+    if (unit === undefined && byDate(p))
+        return mixReview(p.reviews, focus(p))?.problem;
     return reviewInRange(p, unit ?? focus(p), (unit ?? p.settings.fixed) >= 0);
 }
 function reviewInRange(p, target, exact) {
@@ -104,15 +107,15 @@ export function resume(p, id) {
 // A request for おまかせ always starts a fresh set, even when the paused
 // set was itself a mix. Freeze all five problems across midnight and reloads.
 export function startMix(p, day = localDay(), random = Math.random) {
-    const step = schoolLimit(day, p.settings.limit);
+    const plan = mixPlan(p, day);
+    const step = plan.limit;
     const previous = p.reports.find(r => r.mixDay);
     const gentle = !!previous && !passed(previous.results);
-    const review = reviewInRange(p, step, false);
     // When switching away from a paused set, offer different equations even
     // if it was only just started. Deliberate review still has priority.
     const pending = continuation(p);
     const recent = pending?.tasks.map(problem => ({ problem })) ?? p.reports[0]?.results ?? [];
-    const tasks = mixQuestions(step, random, recent, review, gentle);
+    const tasks = mixQuestions(plan, random, recent, gentle);
     return activate(p, { id: p.nextId++, slot: nextSlot(p), step, intro: false, gentle, mixDay: day,
         tasks, results: [], current: exercise(tasks[0], random) });
 }
@@ -173,13 +176,23 @@ export function check(ex, showModel = false) {
     if (ex.wrong >= 2)
         return ex.outcome = 'model';
 }
-function updateReviews(p, mission) {
-    for (const { outcome, problem } of mission.results) {
-        const key = expression(problem);
-        p.reviews = p.reviews.filter(r => expression(r.problem) !== key);
-        if (outcome !== 'self')
-            p.reviews.push({ problem, priority: outcome, age: mission.id });
-    }
+// Register an actual miss immediately, even if the child pauses before
+// finishing this set. Only an independent success retires the exact problem.
+function remember(p, id, result) {
+    const { problem, outcome } = result;
+    const key = expression(problem);
+    const index = p.reviews.findIndex(r => expression(r.problem) === key);
+    const prior = index < 0 ? undefined : p.reviews.splice(index, 1)[0];
+    if (outcome === 'self')
+        return;
+    const wrong = Math.max(result.wrong ?? 0, prior?.wrong ?? 0);
+    p.reviews.push({ problem, priority: outcome, age: id, ...(wrong ? { wrong } : {}) });
+}
+function updateProgress(p, mission) {
+    // Partial sets from the old app queued their reviews only at completion.
+    for (const result of mission.results)
+        if (result.wrong === undefined)
+            remember(p, mission.id, result);
     if (mission.mixDay) {
         // One mixed set is not a completed exercise in its highest available unit.
         p.mixClears = (p.mixClears ?? 0) + 1;
@@ -202,7 +215,7 @@ function closeMission(p, m, day) {
     const first = !p.days.includes(day);
     const report = { id: m.id, day, step: m.step, slot: m.slot, results: m.results, ally: p.ally,
         first, ticket: true, core: true, ...(m.manual ? { manual: true } : {}), ...(m.mixDay ? { mixDay: m.mixDay } : {}) };
-    updateReviews(p, m);
+    updateProgress(p, m);
     if (first)
         p.days.push(day);
     p.queue.push({ day, problem: memory(m.results) });
@@ -225,10 +238,17 @@ export function submit(p, missionId, index, showModel = false, day = localDay())
     const m = p.active;
     if (!m || m.id !== missionId || m.results.length !== index || isClear(m))
         return;
+    const before = m.current.wrong;
     const outcome = check(m.current, showModel);
-    if (!outcome)
+    const { problem, wrong } = m.current;
+    if (!outcome) {
+        if (wrong > before)
+            remember(p, m.id, { problem, outcome: 'help', wrong });
         return;
-    m.results.push({ problem: m.current.problem, outcome });
+    }
+    const result = { problem, outcome, wrong };
+    remember(p, m.id, result);
+    m.results.push(result);
     if (isClear(m))
         return closeMission(p, m, day);
 }

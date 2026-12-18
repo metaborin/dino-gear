@@ -117,6 +117,17 @@ test('wrong answers retry gently, accepting a hint still gives credit and explai
   assert.ok(lessonVoice(ui(ex)).includes(reading(ex.problem,true)));
   assert.equal(ex.outcome,'help');
 });
+test('a direct answer and a partial hint both explain the intermediate number in print and voice',()=>{
+  const p=newPlayer();
+  for(const mode of ['self','help','model']){
+    const ex=exercise(problem(5,'6＋3−3'));
+    if(mode==='help'){hint(ex);ex.move=1;}
+    typeNumber(ex,'6');check(ex,mode==='model');
+    const description='6＋3は 9。9−3は 6。';
+    assert.ok(text(practiceView(p,ui(ex))).includes(description));
+    assert.ok(lessonVoice(ui(ex)).includes(description));
+  }
+});
 test('walking through a worked example never changes recorded progress, answers or rewards',()=>{
   const p=newPlayer();
   const m=startUnit(p,7,random);

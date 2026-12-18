@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {answer,expression,levels,pool,validProblem} from '../docs/js/math.js';
 import {schoolLimit,schoolPlan,localDay} from '../docs/js/calendar.js';
+import {mixPlan} from '../docs/js/adaptive.js';
 import {advance,byDate,clears,continuation,cores,focus,hint,newPlayer,repeatSet,resume,
   start,startMix,startUnit,submit,typeNumber} from '../docs/js/session.js';
 import {parse} from '../docs/js/storage.js';
@@ -50,7 +51,7 @@ test('school year, boundaries within a month, winter break and leap day use devi
     ['2027-01-31',8],['2027-02-01',9],['2028-02-29',9],['2028-03-31',9],['2028-04-01',0]
   ]) assert.equal(schoolLimit(date),limit,date);
 });
-test('366 school days × ten family limits give five different expressions, balanced across the allowed units',()=>{
+test('366 school days × ten family limits give varied expressions weighted toward recent units',()=>{
   const rand=randomStream(33);
   for(let i=0;i<366;i++){
     const date=localDay(new Date(2027,3,1+i,12));
@@ -65,7 +66,15 @@ test('366 school days × ten family limits give five different expressions, bala
       assert.equal(new Set(m.tasks.map(expression)).size,5);
       assert.ok(m.tasks.every(q=>q.step<=limit&&validProblem(q)));
       const freq=Array.from({length:limit+1},(_,step)=>m.tasks.filter(q=>q.step===step).length);
-      assert.ok(Math.max(...freq)-Math.min(...freq)<=1,date);
+      const plan=mixPlan(p,date);
+      assert.equal(plan.shares.length,limit+1);
+      assert.equal(plan.shares.reduce((a,b)=>a+b,0),1000);
+      for(const [s,share] of plan.shares.entries()){
+        assert.ok(share>(plan.shares[s-1]??0),date+' '+plan.shares);
+        assert.ok(Math.abs(freq[s]-share/200)<1,date);
+      }
+      assert.ok(Math.max(...freq)<=(limit===0?5:limit===1?3:2),date);
+      assert.ok(freq.filter(Boolean).length>=Math.min(limit+1,3),date);
       if(limit) assert.ok(m.tasks.every((q,n)=>!n||m.tasks[n-1].step!==q.step));
     }
   }
@@ -77,7 +86,9 @@ test('December mixes draw from all eight topics on the same day, and ignore Janu
     const p=newPlayer();p.stage=9;
     p.reviews=[{age:1,priority:'model',problem:pool(9)[0]}];
     const m=start(p,today,rand);
-    assert.equal(new Set(m.tasks.map(q=>q.step)).size,5);
+    // The newest unit has a share above 20% and therefore always appears.
+    assert.ok(new Set(m.tasks.map(q=>q.step)).size>=3);
+    assert.ok(m.tasks.some(q=>q.step===7));
     m.tasks.forEach(q=>covered.add(q.step));
     sets.add(m.tasks.map(expression).join(','));
   }

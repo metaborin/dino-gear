@@ -3,7 +3,8 @@ import {
   type Outcome, type Problem, type Random, type Result
 } from './math.js';
 
-import {localDay,mixQuestions,schoolLimit} from './calendar.js';
+import {localDay,schoolLimit} from './calendar.js';
+import {mixPlan,mixQuestions,mixReview} from './adaptive.js';
 export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
@@ -19,7 +20,7 @@ export type Mission = {
   id: number; slot: number; step: number; intro: boolean; gentle: boolean;
   tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean; mixDay?: string;
 };
-export type Review = { problem: Problem; priority: 'help' | 'model'; age: number };
+export type Review = { problem: Problem; priority: 'help' | 'model'; age: number; wrong?: number };
 export type Report = {
   id: number; day: string; slot: number; step: number; results: Result[];
   ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean; mixDay?: string;
@@ -76,6 +77,7 @@ export const isClear = (run: Mission) => run.results.length===5;
 export const companionRank = (c: Card) => c.trips>=6?2:c.trips>=3?1:0;
 
 export function nextReview(p:Player,unit?:number) {
+  if(unit===undefined&&byDate(p))return mixReview(p.reviews,focus(p))?.problem;
   return reviewInRange(p,unit??focus(p),(unit??p.settings.fixed)>=0);
 }
 function reviewInRange(p:Player,target:number,exact:boolean) {
@@ -136,15 +138,15 @@ export function resume(p:Player,id:number) {
 // A request for おまかせ always starts a fresh set, even when the paused
 // set was itself a mix. Freeze all five problems across midnight and reloads.
 export function startMix(p:Player,day=localDay(),random:Random=Math.random) {
-  const step=schoolLimit(day,p.settings.limit);
+  const plan=mixPlan(p,day);
+  const step=plan.limit;
   const previous=p.reports.find(r=>r.mixDay);
   const gentle=!!previous&&!passed(previous.results);
-  const review=reviewInRange(p,step,false);
   // When switching away from a paused set, offer different equations even
   // if it was only just started. Deliberate review still has priority.
   const pending=continuation(p);
   const recent=pending?.tasks.map(problem=>({problem}))??p.reports[0]?.results??[];
-  const tasks=mixQuestions(step,random,recent,review,gentle);
+  const tasks=mixQuestions(plan,random,recent,gentle);
   return activate(p,{id:p.nextId++,slot:nextSlot(p),step,intro:false,gentle,mixDay:day,
     tasks,results:[],current:exercise(tasks[0],random)});
 }
@@ -190,12 +192,20 @@ export function check(ex: Exercise, showModel=false): Outcome | undefined {
   if (ex.wrong>=2) return ex.outcome='model';
 }
 
-function updateReviews(p: Player, mission: Mission) {
-  for (const {outcome,problem} of mission.results) {
-    const key = expression(problem);
-    p.reviews=p.reviews.filter(r=>expression(r.problem)!==key);
-    if (outcome!=='self') p.reviews.push({problem, priority:outcome, age:mission.id});
-  }
+// Register an actual miss immediately, even if the child pauses before
+// finishing this set. Only an independent success retires the exact problem.
+function remember(p:Player,id:number,result:Result) {
+  const {problem,outcome}=result;
+  const key=expression(problem);
+  const index=p.reviews.findIndex(r=>expression(r.problem)===key);
+  const prior=index<0?undefined:p.reviews.splice(index,1)[0];
+  if(outcome==='self')return;
+  const wrong=Math.max(result.wrong??0,prior?.wrong??0);
+  p.reviews.push({problem,priority:outcome,age:id,...(wrong?{wrong}:{})});
+}
+function updateProgress(p: Player, mission: Mission) {
+  // Partial sets from the old app queued their reviews only at completion.
+  for(const result of mission.results)if(result.wrong===undefined)remember(p,mission.id,result);
   if (mission.mixDay) {
     // One mixed set is not a completed exercise in its highest available unit.
     p.mixClears=(p.mixClears??0)+1;
@@ -217,7 +227,7 @@ function closeMission(p: Player, m: Mission, day: string): Report {
   const first=!p.days.includes(day);
   const report:Report={id:m.id,day,step:m.step,slot:m.slot,results:m.results,ally:p.ally,
     first,ticket:true,core:true,...(m.manual?{manual:true}:{}),...(m.mixDay?{mixDay:m.mixDay}:{})};
-  updateReviews(p,m);
+  updateProgress(p,m);
   if (first) p.days.push(day);
   p.queue.push({day,problem:memory(m.results)});
   p.power++;
@@ -238,9 +248,16 @@ function closeMission(p: Player, m: Mission, day: string): Report {
 export function submit(p: Player, missionId: number, index: number, showModel=false, day=localDay()) {
   const m=p.active;
   if (!m || m.id!==missionId || m.results.length!==index || isClear(m)) return;
+  const before=m.current.wrong;
   const outcome=check(m.current,showModel);
-  if (!outcome) return;
-  m.results.push({problem:m.current.problem,outcome});
+  const {problem,wrong}=m.current;
+  if (!outcome) {
+    if(wrong>before)remember(p,m.id,{problem,outcome:'help',wrong});
+    return;
+  }
+  const result={problem,outcome,wrong};
+  remember(p,m.id,result);
+  m.results.push(result);
   if (isClear(m)) return closeMission(p,m,day);
 }
 

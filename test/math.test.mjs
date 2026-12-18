@@ -69,6 +69,14 @@ test('every diagram ends at the answer, without exceeding its frame at any inter
     }
   }
 });
+test('all three-number explanations give both operations regardless of the hint position',()=>{
+  for(const p of pool(5)){
+    const mid=p.op==='＋'?p.a+p.b:p.a-p.b;
+    const last=p.last==='＋'?mid+p.c:mid-p.c;
+    const both=`${p.a}${p.op}${p.b}は ${mid}。${mid}${p.last}${p.c}は ${last}。`;
+    for(let moved=0;moved<=p.b+p.c;moved++)assert.equal(guide(p,moved).solve,both);
+  }
+});
 test('carry uses two moves for 8+5, borrow removes six from the ten for 13-6',()=>{
   const carry=find(6,'8＋5'), borrow=find(7,'13−6');
   assert.equal(guide(carry).end,2);

@@ -10,7 +10,8 @@ const day=(s:string)=>typeof s==='string' && /^\d{4}-\d\d-\d\d$/.test(s);
 const bool=(v:unknown)=>typeof v==='boolean';
 const validStep=(n:number)=>int(n,levels.length-1);
 const grade=(v:string)=>v==='self'||v==='help'||v==='model';
-const result=(r:Result)=>grade(r.outcome)&&validProblem(r.problem);
+const result=(r:Result)=>grade(r.outcome)&&validProblem(r.problem)&&
+  (r.wrong===undefined||int(r.wrong,r.outcome==='self'?0:r.outcome==='help'?1:2));
 function validExercise(x:Exercise) {
   return validProblem(x.problem) && bool(x.hint) && bool(x.helped) && int(x.wrong,2) &&
     int(x.move,guide(x.problem).end) && (!x.outcome||grade(x.outcome)) &&
@@ -85,7 +86,7 @@ export function parse(raw: string): Player | undefined {
       if (r.trained && (!Array.isArray(r.trained) || r.trained.length>2 ||
           new Set(r.trained).size!==r.trained.length || !r.trained.every(id=>ids.has(id)))) delete r.trained;
     }
-    if (!p.reviews.every(r=>int(r.age) && validProblem(r.problem) &&
+    if (!p.reviews.every(r=>int(r.age) && validProblem(r.problem) && (r.wrong===undefined||int(r.wrong,2)) &&
       (r.priority==='help'||r.priority==='model'))) return;
     if (!Array.isArray(p.paused)||p.paused.filter(m=>!m.mixDay).length>levels.length+1||p.paused.some(m=>!validRun(m)||isClear(m))) return;
     if (p.active&&!validRun(p.active)) return;

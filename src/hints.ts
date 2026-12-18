@@ -43,7 +43,6 @@ export function guide(p: Problem, requested=0): Guide {
     }
     text=step===end ? 'いまは いくつ？' :
       `${a}${op}${b}は ${mid}。つぎは ${mid}${last}${c}。`;
-    solve=`${a}${op}${b}は ${mid}。${mid}${last}${c}は ${result}。`;
   } else if (carry) {
     box=[...count(a,'circle'),...count(moved,'gem')];
     outside=count(n-moved,'gem');
@@ -80,6 +79,9 @@ export function guide(p: Problem, requested=0): Guide {
     }
     if (c!==undefined) text=`まず ${a}${op}${b}を やろう。`;
   }
+  // A correct answer can arrive before the hint reaches the second move.
+  // Feedback and speech must always explain both operations in that case.
+  if(c!==undefined)solve=`${a}${op}${b}は ${mid}。${mid}${last}${c}は ${result}。`;
   const parts = (['circle','gem','removed','covered'] as const).map((kind,i)=>{
     const k=box.filter(x=>x===kind).length;
     if(kind==='covered')return k?'まだ かくれているよ':'';
