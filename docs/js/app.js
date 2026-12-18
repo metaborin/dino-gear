@@ -1,11 +1,12 @@
 import { actor, roster } from './islands.js';
 import { reading } from './math.js';
-import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay, equipped, reviewCard, setHero, start, submit, trainee, typeNumber, wear } from './session.js';
+import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, equipped, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear } from './session.js';
 import { cacheButton, primeSuit, saveSuits, workers } from './filmCache.js';
 import { Notebook, key } from './storage.js';
 import { guide } from './hints.js';
 import { detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team } from './base.js';
 import { practiceView, lessonVoice, message } from './practice.js';
+import { units } from './modes.js';
 import { confirmReset, parents } from './parents.js';
 import { fx, readAloud, silence, stopSpeech, unlock } from './sound.js';
 import { discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops } from './cinema.js';
@@ -18,11 +19,11 @@ let p = book.state;
 let screen = 'home', selected = 0, region = 0, gear = 0;
 let fromBook = false, previewId = Math.max(0, p.hero), previewTier = 0, trainingId = -1;
 let trial;
+let reunion = false;
 let spoken = false;
 let modelStep = null;
 let modelTimer = 0, toastTimer = 0, lockUntil = 0;
 let cache = 'オフライン用のデータを確認しています。初回は通信が必要です。';
-let today = localDay();
 let serial = 0;
 function showToast(text) {
     clearTimeout(toastTimer);
@@ -77,6 +78,9 @@ function render(focusAction = '', placed = false) {
         case 'home':
             view = home(p, moving);
             break;
+        case 'units':
+            view = units(p);
+            break;
         case 'lesson':
             view = practiceView(p, lesson());
             break;
@@ -103,7 +107,7 @@ function render(focusAction = '', placed = false) {
             break;
         case 'card':
         case 'new':
-            view = detail(p, selected, screen === 'new', moving);
+            view = detail(p, selected, screen === 'new', moving, screen === 'new' && reunion);
             break;
         case 'parent':
             view = parents(p, cache, previewId, previewTier);
@@ -159,7 +163,6 @@ function go(to, placed = false) {
     toast.textContent = '';
     if (to !== 'lesson')
         trial = undefined;
-    today = localDay();
     render('', placed);
     window.scrollTo(0, 0);
     stage.focus({ preventScroll: true });
@@ -327,6 +330,7 @@ function handle(action, keyboard = false) {
     switch (cmd) {
         case 'home':
         case 'rest':
+        case 'units':
         case 'parent':
         case 'confirm':
             go(cmd);
@@ -373,9 +377,15 @@ function handle(action, keyboard = false) {
             moveLock();
             break;
         }
-        case 'start': {
-            const m = start(p);
-            if (!save())
+        case 'start':
+        case 'unit':
+        case 'repeat': {
+            const last = p.reports[0];
+            const route = arg === 'normal' ? -1 : Number(arg);
+            const m = cmd === 'unit' ? startUnit(p, route) :
+                cmd === 'repeat' && !p.active && last?.manual && last.step <= p.settings.limit ?
+                    startUnit(p, last.step) : start(p);
+            if (!m || !save())
                 return;
             if (isClear(m)) {
                 solve('next', keyboard);
@@ -415,7 +425,7 @@ function handle(action, keyboard = false) {
             if (!save())
                 return;
             if (!films.length || !motion(p.settings))
-                fx('charge', p.settings);
+                fx(unit.used > 6 ? 'star' : 'charge', p.settings);
             playEvolution(films);
             break;
         }
@@ -436,13 +446,15 @@ function handle(action, keyboard = false) {
             go('hangar');
             break;
         case 'draw': {
+            const count = p.cards.length;
             const found = draw(p);
             if (!found || !save())
                 return;
+            reunion = p.cards.length === count;
             selected = found.id;
             region = Math.floor(selected / 6);
             showFilm('pod', 0, p.settings, () => {
-                fx('arrive', p.settings);
+                fx(reunion ? 'star' : 'arrive', p.settings);
                 go('new');
                 moveLock(330);
             });
@@ -521,7 +533,7 @@ function dispatch(action, keyboard = false, directKey = false) {
         return;
     unlock(p.settings);
     const id = serial;
-    const guarded = ['start', 'next', 'charge', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
+    const guarded = ['unit', 'repeat', 'start', 'next', 'charge', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
     if (navigator.locks && guarded.includes(action.split('-')[0])) {
         void navigator.locks.request(key, () => { if (id === serial)
             handle(action, keyboard); });
@@ -628,20 +640,16 @@ stage.addEventListener('change', e => {
     document.getElementById(el.id)?.focus({ preventScroll: true });
     window.scrollTo(0, y);
 });
-function syncState() {
-    if (fresh() && !playing() && screen === 'home' && today !== localDay())
-        go('home');
-}
 window.addEventListener('storage', e => { if (e.key === key || e.key === null)
-    syncState(); });
-window.addEventListener('pageshow', syncState);
+    fresh(); });
+window.addEventListener('pageshow', fresh);
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         silence();
         pauseLoops();
     }
     else {
-        syncState();
+        fresh();
         resumeLoops();
     }
 });

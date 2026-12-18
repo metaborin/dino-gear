@@ -24,12 +24,12 @@ function finish(p,d,model=false){
 }
 function make(n=2) {
   const p=newPlayer();
-  for(let i=1;i<=n;i++){finish(p,i);draw(p,()=>0);}
+  for(let i=1;i<=n;i++){finish(p,i);draw(p,()=>((i-1)%6+.5)/6);}
   return p;
 }
 const copy=p=>parse(JSON.stringify(p));
 
-test('each daily clear trains the hero and support once. Extra practice and changing the pair do not farm cores',()=>{
+test('each completed set trains the current pair on the same date, without double credit for a shared role',()=>{
   let p=make(3);
   p.ally=1;
   setHero(p,0);
@@ -45,16 +45,16 @@ test('each daily clear trains the hero and support once. Extra practice and chan
   assert.match(view,/data-go="growth-0"/);
   setHero(p,2);
   p.ally=0;
-  assert.equal(finish(p,4).trained,undefined);
-  assert.deepEqual(p.cards.map(c=>c.power),[1,1,0]);
+  assert.deepEqual(finish(p,4).trained,[2,0]);
+  assert.deepEqual(p.cards.map(c=>c.power),[2,1,1]);
   p.ally=2;
   assert.deepEqual(finish(p,5).trained,[2]);
-  assert.deepEqual(p.cards.map(c=>c.power),[1,1,1]);
+  assert.deepEqual(p.cards.map(c=>c.power),[2,1,2]);
   p=copy(p);
   for(let i=6;i<=13;i++)finish(p,i);
-  assert.equal(cores(p.cards[2]),6);
-  assert.equal(p.reports[0].trained,undefined);
-  assert.equal(cores(p),6);
+  assert.equal(cores(p.cards[2]),10);
+  assert.deepEqual(p.reports[0].trained,[2]);
+  assert.equal(cores(p),14);
   assert.equal(p.cards[2].trips,9);
 });
 
@@ -66,6 +66,8 @@ test('a pre-evolution save credits old support trips without taking any tickets,
   finish(old,6);
   start(old);
   const previous=structuredClone(old);
+  previous.version=1;
+  delete previous.power;delete previous.paused;delete previous.repeats;
   const days=[0,2,3,6,40];
   previous.cards.forEach((c,i)=>{
     c.trips=days[i];delete c.used;delete c.power;delete c.gear;
@@ -83,6 +85,7 @@ test('a pre-evolution save credits old support trips without taking any tickets,
   assert.deepEqual(copy(p),p);
   assert.deepEqual(p.ally,0);
   assert.equal(cores(p),2);
+  assert.equal(p.version,2);
 });
 
 test('spending saves before the film, survives reopening the app, and cannot be duplicated in a second tab',()=>{

@@ -104,7 +104,7 @@ test('all-model rounds earn ordinary rewards, using the date of the fifth answer
   assert.equal(p.queue.length,1);
   assert.equal(cores(p),1);
   const extra=start(p,date(0),random);
-  assert.equal(extra.slot,0);
+  assert.equal(extra.slot,1);
   const r=finish(p,1,Array(5).fill('model'));
   assert.equal(r.slot,1);
   assert.equal(p.queue.length,2);
@@ -112,7 +112,8 @@ test('all-model rounds earn ordinary rewards, using the date of the fifth answer
   assert.equal(p.stage,0);
   finish(p,0);
   assert.equal(p.days.length,2);
-  assert.equal(p.queue.length,2);
+  assert.equal(p.queue.length,3);
+  assert.equal(cores(p),3);
 });
 test('all steps advance on repeated mastery, respect a lower limit and fixed exercise range',()=>{
   let p=newPlayer();
@@ -161,35 +162,44 @@ test('review selection prioritizes modeled solutions, older attempts and the sel
   assert.equal(nextReview(p),undefined);
 });
 
-test('tickets persist in order, region selection never repeats and all 18 arrive',()=>{
+test('tickets persist in order across many rounds. New arrivals are regional, a complete team can keep drawing',()=>{
   let p=newPlayer();
   assert.equal(draw(p,random),undefined);
-  for(let i=0;i<23;i++){
-    const r=finish(p,i,['self','help','model','self','self']);
-    assert.equal(r.ticket,i<18);
-    assert.equal(r.core,i<6);
+  for(let i=0;i<40;i++){
+    const r=finish(p,Math.floor(i/2),['self','help','model','self','self']);
+    assert.equal(r.first,i%2===0);
+    assert.equal(r.ticket,true);
+    assert.equal(r.core,true);
     assert.equal(r.slot,i%18);
-    assert.equal(finish(p,i).first,false);
     p=restored(p);
   }
-  assert.equal(p.queue.length,18);
+  assert.equal(p.days.length,20);
+  assert.equal(p.queue.length,40);
   assert.equal(p.reports.length,30);
-  assert.equal(cores(p),6);
+  assert.equal(cores(p),40);
   assert.deepEqual(charge(p),[1,2]);
   assert.equal(p.gear,2);
+  assert.equal(p.used,40);
   const remembered=p.queue.slice();
   for(let i=0;i<18;i++){
-    const card=draw(p,random);
+    const card=draw(p,()=>((i%6)+.5)/6);
     assert.equal(card.day,remembered[i].day);
     assert.deepEqual(card.problem,remembered[i].problem);
-    assert.equal(Math.floor(card.id/6),Math.floor(i/6));
+    assert.equal(card.id,i);
     p=restored(p);
-    assert.equal(getCard(p,card.id).day,date(i));
+    assert.equal(getCard(p,card.id).day,date(Math.floor(i/2)));
+  }
+  for(let i=0;i<22;i++){
+    const id=i%18,old=getCard(p,id);
+    assert.equal(draw(p,()=>(id+.5)/18),old);
+    assert.deepEqual(old.problem,remembered[id].problem);
+    assert.equal(old.power,i<18?2:4);
+    p=restored(p);
   }
   assert.equal(new Set(p.cards.map(c=>c.id)).size,18);
   assert.equal(draw(p,random),undefined);
   assert.equal(p.queue.length,0);
-  assert.equal(finish(p,40).ticket,false);
+  assert.equal(finish(p,40).ticket,true);
 });
 
 test('core thresholds, companions and card checks survive revisiting a day and switching partners',()=>{
@@ -198,17 +208,17 @@ test('core thresholds, companions and card checks survive revisiting a day and s
   const card=draw(p,random);
   p.ally=card.id;
   finish(p,1);
-  assert.equal(card.trips,0);
+  assert.equal(card.trips,1);
   assert.deepEqual(charge(p),[]);
   assert.equal(level(p),0);
   finish(p,2);finish(p,3);
   assert.deepEqual(charge(p),[1]);
   assert.equal(level(p),1);
   finish(p,4);assert.equal(companionRank(card),1);
-  const other=draw(p,random);
+  const other=draw(p,()=>card.id===0 ? .26 : 0);
   p.ally=other.id;
   finish(p,5);p.ally=card.id;
-  assert.equal(card.trips,3);
+  assert.equal(card.trips,4);
   finish(p,6);
   assert.deepEqual(charge(p),[2]);
   assert.equal(cores(p),0);
@@ -289,5 +299,6 @@ test('mixed assistance over 365 simulated days has stable saves and no repeated 
   }
   assert.equal(p.days.length,365);
   assert.equal(p.reports.length,30);
-  assert.equal(p.queue.length+p.cards.length,18);
+  assert.equal(p.power,365);
+  assert.equal(p.queue.length,365-p.cards.length-p.cards.reduce((n,c)=>n+(c.power-c.trips)/2,0));
 });

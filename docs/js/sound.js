@@ -125,6 +125,9 @@ export function fx(kind, settings, param = 0, tier = 0) {
             note(340 + param * 31, 500 + param * 29, .25, .21);
             break;
         case 'start':
+        case 'star':
+            [660, 880, 988, 1320, 1760].forEach((hz, i) => note(hz, hz, .36, .13, i * .075));
+            break;
         case 'charge':
             note(178, 840, .42, .18, 0, 'triangle');
             note(654, 987, .32, .17, .14);

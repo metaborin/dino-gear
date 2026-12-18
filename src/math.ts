@@ -133,10 +133,15 @@ export function warmup(step: number, random: Random): Problem | undefined {
 
 /** Reserve question 5 until help on Q2–4 is known. */
 export function choose(step: number, used: Problem[], random: Random, gentle = false,
-                       intro = false, near?: Problem) {
+                       intro = false, near?: Problem, previous: Result[] = []) {
   const keys = new Set(used.map(expression));
   const left = pool(step,gentle,intro).filter(p => !keys.has(expression(p)));
-  if (!near) return pick(left, random);
+  if (!near) {
+    // Vary consecutive sets without suppressing targeted review or transfer questions.
+    const recent=new Set(previous.map(r=>expression(r.problem)));
+    const fresh=left.filter(p=>!recent.has(expression(p)));
+    return pick(fresh.length?fresh:left,random);
+  }
   const distance = (p: Problem) =>
     (p.op===near.op && p.last===near.last ? 0 : 800)
     + (p.a===near.a ? 0 : 300) + Math.abs(p.a-near.a) + Math.abs(p.b-near.b)

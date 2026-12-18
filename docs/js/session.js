@@ -1,7 +1,7 @@
 import { answer, choose, expression, levels, options, pick, warmup } from './math.js';
 export function newPlayer() {
     return {
-        version: 1, revision: 0, nextId: 1, days: [], stage: 0,
+        version: 2, revision: 0, nextId: 1, days: [], stage: 0, power: 0, repeats: 0, paused: [],
         settings: { limit: levels.length - 1, fixed: -1, sound: false, volume: 50, motion: 'system' },
         streak: levels.map(() => 0), visits: levels.map(() => 0),
         reviews: [], reports: [], queue: [], cards: [], ally: -1, hero: -1, used: 0, gear: 0
@@ -11,12 +11,11 @@ export function localDay(date = new Date()) {
     const pad = (n) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
-export function nextSlot(player, today) {
-    const index = player.days.indexOf(today);
-    return (index >= 0 ? index : player.days.length) % 18;
-}
-export const level = (unit) => Math.floor(unit.used / 3);
-export const cores = (unit) => ('days' in unit ? Math.min(unit.days.length, 6) : unit.power) - unit.used;
+export const clears = (p) => p.visits.reduce((a, b) => a + b, 0);
+export const nextSlot = (p) => ((p.reports[0]?.slot ?? -1) + 1) % 18;
+export const level = (unit) => Math.min(2, Math.floor(unit.used / 3));
+export const stars = (unit) => Math.max(0, unit.used - 6);
+export const cores = (unit) => unit.power - unit.used;
 export const getCard = (p, id = p.ally) => p.cards.find(c => c.id === id);
 export const trainee = (p, id) => id === -1 ? p : Number.isInteger(id) ? getCard(p, id) : undefined;
 export const equipped = (p, id) => trainee(p, id)?.gear ?? 0;
@@ -38,9 +37,10 @@ export function setHero(p, id) {
 export const focus = (p) => Math.min(p.settings.limit, p.settings.fixed < 0 ? p.stage : p.settings.fixed);
 export const isClear = (run) => run.results.length === 5;
 export const companionRank = (c) => c.trips >= 6 ? 2 : c.trips >= 3 ? 1 : 0;
-export function nextReview(p) {
-    const { fixed, limit } = p.settings;
-    const target = focus(p);
+export function nextReview(p, unit) {
+    const { limit } = p.settings;
+    const fixed = unit ?? p.settings.fixed;
+    const target = unit ?? focus(p);
     const eligible = p.reviews.filter(r => r.problem.step <= limit &&
         (fixed < 0 ? r.problem.step <= target : r.problem.step === target));
     const last = p.reports[0]?.results[0].problem;
@@ -59,23 +59,49 @@ export function nextReview(p) {
 export function exercise(problem, random = Math.random) {
     return { problem, choices: options(problem, random), input: '', helped: false, wrong: 0, hint: false, move: 0 };
 }
-export function start(p, day = localDay(), random = Math.random) {
-    if (p.active)
-        return p.active;
-    const step = focus(p);
-    const intro = step === 5 && p.visits[step] === 0;
-    const gentle = p.visits[step] > 0 && p.streak[step] === 0;
-    const review = nextReview(p);
-    const prep = review ?? (p.settings.fixed === -1 ? warmup(step, random) : undefined);
+// A standard mission and each chosen topic have their own resume point.
+// A switch parks even a partially entered answer. A completed round is already saved.
+export const route = (m) => m.manual ? m.step : -1;
+export function unfinished(p, unit) {
+    return [p.active, ...p.paused].find(m => m && !isClear(m) && route(m) === unit);
+}
+const passed = (r) => r[4].outcome === 'self' && r.slice(1).filter(x => x.outcome === 'self').length >= 3;
+const recent = (p, step) => p.reports.find(r => r.step === step);
+function prepare(p, unit, random) {
+    const manual = unit >= 0, step = manual ? unit : focus(p);
+    const intro = step === 5 && !p.visits[step];
+    const last = recent(p, step);
+    const gentle = manual ? !!last && !passed(last.results) : p.visits[step] > 0 && p.streak[step] === 0;
+    const review = nextReview(p, manual ? step : undefined);
+    const prep = review ?? (!manual && p.settings.fixed === -1 ? warmup(step, random) : undefined);
     const tasks = prep ? [prep] : [];
     if (!p.visits[0] && step === 0 && !prep) {
         tasks.push(...[[3, 1], [4, 2], [5, 4], [3, 2]].map(([a, b]) => ({ a, b, op: 'は', step: 0 })));
     }
     while (tasks.length < 4)
-        tasks.push(choose(step, tasks, random, gentle, intro));
-    p.active = { id: p.nextId++, slot: nextSlot(p, day), step, intro, gentle, tasks,
-        results: [], current: exercise(tasks[0], random) };
-    return p.active;
+        tasks.push(choose(step, tasks, random, gentle, intro, undefined, last?.results));
+    return { id: p.nextId++, slot: nextSlot(p), step, intro, gentle, tasks, results: [],
+        current: exercise(tasks[0], random), ...(manual ? { manual: true } : {}) };
+}
+export function startUnit(p, unit, random = Math.random) {
+    if (!Number.isInteger(unit) || unit < -1 || unit >= levels.length)
+        return;
+    const saved = unfinished(p, unit);
+    if (unit > p.settings.limit && !saved)
+        return;
+    if (saved && p.active === saved)
+        return saved;
+    if (p.active && !isClear(p.active))
+        p.paused.push(p.active);
+    if (saved)
+        p.paused.splice(p.paused.indexOf(saved), 1);
+    const next = saved ?? prepare(p, unit, random);
+    next.slot = nextSlot(p);
+    p.active = next;
+    return next;
+}
+export function start(p, _day = localDay(), random = Math.random) {
+    return p.active ?? startUnit(p, -1, random);
 }
 export function typeNumber(ex, digit) {
     if (ex.outcome || !/^[0-9]$/.test(digit))
@@ -117,37 +143,35 @@ function updateReviews(p, mission) {
             p.reviews.push({ problem, priority: outcome, age: mission.id });
     }
     const step = mission.step;
-    const lastFour = mission.results.slice(1);
-    const passed = lastFour[3].outcome === 'self' && lastFour.filter(r => r.outcome === 'self').length >= 3;
     p.visits[step]++;
-    p.streak[step] = passed ? Math.min(2, p.streak[step] + 1) : 0;
+    // A focused practice set updates review history, not the auto-advance streak.
+    if (mission.manual)
+        return;
+    p.streak[step] = passed(mission.results) ? Math.min(2, p.streak[step] + 1) : 0;
     if (p.streak[step] === 2 && step === p.stage && step < p.settings.limit && p.settings.fixed < 0)
         p.stage++;
 }
 export function memory(results) {
     return (results.find(r => r.outcome === 'model') ?? results.find(r => r.outcome === 'help') ?? results[4]).problem;
 }
-// Question 5, record and daily reward are applied to the same local save.
+// Submit guards the round id, answer index and outcome. Commit all rewards with Q5.
 function closeMission(p, m, day) {
     const first = !p.days.includes(day);
-    const ticket = first && p.days.length < 18, core = first && p.days.length < 6;
-    m.slot = nextSlot(p, day);
-    const report = { id: m.id, day, step: m.step, slot: m.slot, results: m.results, ally: p.ally, first, ticket, core };
+    const report = { id: m.id, day, step: m.step, slot: m.slot, results: m.results, ally: p.ally,
+        first, ticket: true, core: true, ...(m.manual ? { manual: true } : {}) };
     updateReviews(p, m);
-    if (ticket)
-        p.queue.push({ day, problem: memory(m.results) });
-    if (first) {
+    if (first)
         p.days.push(day);
-        const ally = getCard(p);
-        if (ally)
-            ally.trips++;
-        // A shared hero/support gets a single daily core. Training never spends Rex's cores.
-        for (const id of new Set([p.hero, p.ally])) {
-            const card = getCard(p, id);
-            if (card && card.power < 6) {
-                card.power++;
-                (report.trained ??= []).push(id);
-            }
+    p.queue.push({ day, problem: memory(m.results) });
+    p.power++;
+    const ally = getCard(p);
+    if (ally)
+        ally.trips++;
+    for (const id of new Set([p.hero, p.ally])) {
+        const card = getCard(p, id);
+        if (card) {
+            card.power++;
+            (report.trained ??= []).push(id);
         }
     }
     p.reports.unshift(report);
@@ -175,16 +199,29 @@ export function advance(p, random = Math.random) {
     }
     if (m.results.length === 4) {
         const near = m.results.slice(1).find(r => r.outcome !== 'self')?.problem;
-        m.tasks.push(choose(m.step, m.tasks, random, m.gentle, m.intro, near));
+        m.tasks.push(choose(m.step, m.tasks, random, m.gentle, m.intro, near, recent(p, m.step)?.results));
     }
     m.current = exercise(m.tasks[m.results.length], random);
 }
+export const duplicateCores = 2;
+export const guarantee = (p) => p.cards.length < 18 && p.repeats >= 2;
 export function draw(p, random = Math.random) {
-    if (!p.queue.length || p.cards.length >= 18)
+    if (!p.queue.length)
         return;
-    const region = Math.floor(p.cards.length / 6) * 6;
-    const open = [0, 1, 2, 3, 4, 5].map(i => i + region).filter(i => !getCard(p, i));
-    const card = { id: pick(open, random), ...p.queue.shift(), trips: 0, checked: false, power: 0, used: 0, gear: 0 };
+    const full = p.cards.length === 18;
+    const offset = full ? 0 : Math.floor(p.cards.length / 6) * 6;
+    const pool = Array.from({ length: full ? 18 : 6 }, (_, i) => i + offset);
+    // After two reunions the next rescue is new, while the collection is incomplete.
+    const id = pick(guarantee(p) ? pool.filter(i => !getCard(p, i)) : pool, random);
+    const ticket = p.queue.shift();
+    const friend = getCard(p, id);
+    if (friend) {
+        friend.power += duplicateCores;
+        p.repeats = full ? 0 : p.repeats + 1;
+        return friend;
+    }
+    p.repeats = 0;
+    const card = { id, ...ticket, trips: 0, checked: false, power: 0, used: 0, gear: 0 };
     p.cards.push(card);
     return card;
 }
@@ -192,7 +229,7 @@ export function charge(p) {
     if (cores(p) === 0)
         return [];
     const old = level(p);
-    p.used += cores(p);
+    p.used = p.power;
     const unlocked = [1, 2].filter(n => n > old && n <= level(p));
     if (unlocked.length)
         p.gear = level(p);

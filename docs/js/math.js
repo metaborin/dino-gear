@@ -130,11 +130,15 @@ export function warmup(step, random) {
         return pick(bank[3].filter(p => p.a === 10), random);
 }
 /** Reserve question 5 until help on Q2–4 is known. */
-export function choose(step, used, random, gentle = false, intro = false, near) {
+export function choose(step, used, random, gentle = false, intro = false, near, previous = []) {
     const keys = new Set(used.map(expression));
     const left = pool(step, gentle, intro).filter(p => !keys.has(expression(p)));
-    if (!near)
-        return pick(left, random);
+    if (!near) {
+        // Vary consecutive sets without suppressing targeted review or transfer questions.
+        const recent = new Set(previous.map(r => expression(r.problem)));
+        const fresh = left.filter(p => !recent.has(expression(p)));
+        return pick(fresh.length ? fresh : left, random);
+    }
     const distance = (p) => (p.op === near.op && p.last === near.last ? 0 : 800)
         + (p.a === near.a ? 0 : 300) + Math.abs(p.a - near.a) + Math.abs(p.b - near.b)
         + Math.abs((p.c || 0) - (near.c || 0));

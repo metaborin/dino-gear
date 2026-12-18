@@ -1,5 +1,5 @@
 import { answer, expression, levels, validProblem } from './math.js';
-import { newPlayer, level } from './session.js';
+import { clears, isClear, newPlayer, level, route } from './session.js';
 import { guide } from './hints.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -15,10 +15,23 @@ function validExercise(x) {
         Array.isArray(x.choices) && x.choices.every(n => int(n, 9, 1)) &&
         (x.problem.op === 'は' ? x.choices.length === 3 && x.choices.includes(answer(x.problem)) : !x.choices.length);
 }
+function validRun(m) {
+    if (!int(m.id) || !validStep(m.step) || !int(m.slot, 17) || !validExercise(m.current) ||
+        !int(m.results.length, 5) || !m.results.every(result) || !int(m.tasks.length, 5, 4) ||
+        !m.tasks.every(validProblem) || !bool(m.gentle) || !bool(m.intro) ||
+        (m.manual !== undefined && !bool(m.manual)))
+        return false;
+    const idx = m.results.length - Number(!!m.current.outcome);
+    return idx >= 0 && idx < m.tasks.length && expression(m.tasks[idx]) === expression(m.current.problem) &&
+        m.tasks.length === (idx === 4 ? 5 : 4) && m.results.every((r, i) => expression(m.tasks[i]) === expression(r.problem)) &&
+        (!m.manual || m.tasks.every(q => q.step === m.step));
+}
 export function parse(raw) {
     try {
-        const p = JSON.parse(raw);
-        if (p.version !== 1 || !int(p.revision) || !int(p.nextId) || !validStep(p.stage))
+        const data = JSON.parse(raw);
+        const legacy = data.version === 1;
+        const p = data;
+        if ((!legacy && p.version !== 2) || !int(p.revision) || !int(p.nextId) || !validStep(p.stage))
             return;
         const v = p.settings;
         if (!validStep(v.limit) || !int(v.fixed, v.limit, -1) || !bool(v.sound) || !int(v.volume, 100)
@@ -26,11 +39,22 @@ export function parse(raw) {
             return;
         if (!Array.isArray(p.days) || !p.days.every(day) || new Set(p.days).size !== p.days.length)
             return;
-        if (!int(p.used, Math.min(6, p.days.length)) || !int(p.gear, level(p)))
-            return;
         if (![p.streak, p.visits].every(arr => arr.length === levels.length && arr.every(n => int(n))))
             return;
-        if (p.cards.length + p.queue.length !== Math.min(p.days.length, 18))
+        // V1 saved a single reward per day and inferred Rex's balance from that date list.
+        // Migrate the earned amounts exactly once. Old extra sets stay in the history.
+        if (legacy) {
+            if (p.cards.length + p.queue.length !== Math.min(p.days.length, 18))
+                return;
+            p.version = 2;
+            p.power = Math.min(6, p.days.length);
+            p.repeats = 0;
+            p.paused = [];
+        }
+        if (!int(p.power) || !int(p.used, p.power) || !int(p.gear, level(p)) || !int(p.repeats, 2))
+            return;
+        if (!Array.isArray(p.queue) || !Array.isArray(p.cards) || p.cards.length > 18 ||
+            p.cards.length + p.queue.length > clears(p))
             return;
         if (!p.cards.every((card, i) => int(card.id, 17) && Math.floor(i / 6) === Math.floor(card.id / 6)
             && int(card.trips) && bool(card.checked)))
@@ -42,39 +66,39 @@ export function parse(raw) {
         // can now be spent once, even when the companion was acquired long ago.
         for (const card of p.cards) {
             const earned = Math.min(6, card.trips);
-            if (!int(card.power, 6, earned))
+            if (!int(card.power, legacy ? 6 : Number.MAX_SAFE_INTEGER, earned))
                 card.power = earned;
             if (!int(card.used, card.power))
                 card.used = 0;
             if (!int(card.gear, level(card)))
                 card.gear = level(card);
         }
-        // Existing v1 saves predate the home picker. Only repair this optional preference.
+        // Early v1 notebooks predate the home picker.
         if (!ids.has(p.hero))
             p.hero = -1;
-        if (![...p.cards, ...p.queue].every((c, i) => c.day === p.days[i] && validProblem(c.problem)))
+        const dates = new Set(p.days);
+        if (![...p.cards, ...p.queue].every((c, i) => dates.has(c.day) && (!legacy || c.day === p.days[i]) && validProblem(c.problem)))
             return;
         if (!p.reports.every(r => day(r.day) && int(r.id) && validStep(r.step) && int(r.slot, 17) &&
             int(r.ally, 17, -1) && r.results.length === 5 && r.results.every(result)))
             return;
         for (const r of p.reports) {
-            if (r.trained && (!Array.isArray(r.trained) || !r.first || r.trained.length > 2 ||
+            if (r.trained && (!Array.isArray(r.trained) || r.trained.length > 2 ||
                 new Set(r.trained).size !== r.trained.length || !r.trained.every(id => ids.has(id))))
                 delete r.trained;
         }
         if (!p.reviews.every(r => int(r.age) && validProblem(r.problem) &&
             (r.priority === 'help' || r.priority === 'model')))
             return;
-        const m = p.active;
-        if (m) {
-            if (!int(m.id) || !validStep(m.step) || !int(m.slot, 17) || !validExercise(m.current)
-                || !int(m.results.length, 5) || !m.results.every(result) || !int(m.tasks.length, 5, 4)
-                || !m.tasks.every(validProblem))
-                return;
-            const idx = m.results.length - Number(!!m.current.outcome);
-            if (expression(m.tasks[idx]) !== expression(m.current.problem))
-                return;
-        }
+        if (!Array.isArray(p.paused) || p.paused.length > levels.length + 1 || p.paused.some(m => !validRun(m) || isClear(m)))
+            return;
+        if (p.active && !validRun(p.active))
+            return;
+        const runs = p.active ? [...p.paused, p.active] : p.paused;
+        if (new Set(runs.map(route)).size !== runs.length || new Set(runs.map(m => m.id)).size !== runs.length)
+            return;
+        if (p.active && isClear(p.active) && p.reports[0]?.id !== p.active.id)
+            return;
         return p;
     }
     catch {

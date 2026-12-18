@@ -13,21 +13,22 @@ export type Exercise = {
 };
 export type Mission = {
   id: number; slot: number; step: number; intro: boolean; gentle: boolean;
-  tasks: Problem[]; results: Result[]; current: Exercise;
+  tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean;
 };
 export type Review = { problem: Problem; priority: 'help' | 'model'; age: number };
 export type Report = {
   id: number; day: string; slot: number; step: number; results: Result[];
-  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[];
+  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean;
 };
 export type Ticket = { day: string; problem: Problem };
 export type Card = Ticket & {
   id: number; checked: boolean; trips: number;
-  // power is lifetime cores earned by this companion, capped at six.
+  // The first six cores unlock gear. Every core fitted after that adds one star.
   power: number; used: number; gear: number;
 };
 export type Player = {
-  version: 1; revision: number; nextId: number;
+  version: 2; revision: number; nextId: number;
+  power: number; repeats: number; paused: Mission[];
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
   reviews: Review[]; reports: Report[]; active?: Mission;
   queue: Ticket[]; cards: Card[]; ally: number; hero: number; used: number; gear: number;
@@ -35,7 +36,7 @@ export type Player = {
 
 export function newPlayer(): Player {
   return {
-    version:1, revision:0, nextId:1, days:[], stage:0,
+    version:2, revision:0, nextId:1, days:[], stage:0, power:0, repeats:0, paused:[],
     settings:{limit:levels.length-1, fixed:-1, sound:false, volume:50, motion:'system'},
     streak:levels.map(()=>0), visits:levels.map(()=>0),
     reviews:[], reports:[], queue:[], cards:[], ally:-1, hero:-1, used:0, gear:0
@@ -46,12 +47,11 @@ export function localDay(date = new Date()) {
   const pad = (n:number) => String(n).padStart(2,'0');
   return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
 }
-export function nextSlot(player: Player, today: string) {
-  const index = player.days.indexOf(today);
-  return (index>=0 ? index : player.days.length)%18;
-}
-export const level = (unit: Player|Card) => Math.floor(unit.used/3);
-export const cores = (unit: Player|Card) => ('days' in unit?Math.min(unit.days.length,6):unit.power)-unit.used;
+export const clears=(p:Player)=>p.visits.reduce((a,b)=>a+b,0);
+export const nextSlot=(p:Player)=>((p.reports[0]?.slot??-1)+1)%18;
+export const level=(unit:Player|Card)=>Math.min(2,Math.floor(unit.used/3));
+export const stars=(unit:Player|Card)=>Math.max(0,unit.used-6);
+export const cores=(unit:Player|Card)=>unit.power-unit.used;
 export const getCard = (p: Player, id=p.ally) => p.cards.find(c=>c.id===id);
 export const trainee=(p:Player,id:number) => id===-1?p:Number.isInteger(id)?getCard(p,id):undefined;
 export const equipped=(p:Player,id:number) => trainee(p,id)?.gear??0;
@@ -72,9 +72,10 @@ export const focus = (p: Player) => Math.min(p.settings.limit,p.settings.fixed<0
 export const isClear = (run: Mission) => run.results.length===5;
 export const companionRank = (c: Card) => c.trips>=6?2:c.trips>=3?1:0;
 
-export function nextReview(p: Player): Problem | undefined {
-  const {fixed,limit} = p.settings;
-  const target=focus(p);
+export function nextReview(p: Player, unit?:number): Problem | undefined {
+  const {limit}=p.settings;
+  const fixed=unit??p.settings.fixed;
+  const target=unit??focus(p);
   const eligible=p.reviews.filter(r=>r.problem.step<=limit &&
     (fixed<0 ? r.problem.step<=target : r.problem.step===target));
   const last=p.reports[0]?.results[0].problem;
@@ -92,21 +93,43 @@ export function nextReview(p: Player): Problem | undefined {
 export function exercise(problem: Problem, random: Random = Math.random): Exercise {
   return {problem, choices:options(problem,random), input:'', helped:false, wrong:0, hint:false, move:0};
 }
-export function start(p: Player, day=localDay(), random: Random = Math.random) {
-  if (p.active) return p.active;
-  const step=focus(p);
-  const intro=step===5 && p.visits[step]===0;
-  const gentle=p.visits[step]>0 && p.streak[step]===0;
-  const review=nextReview(p);
-  const prep=review ?? (p.settings.fixed===-1 ? warmup(step,random) : undefined);
-  const tasks: Problem[]=prep?[prep]:[];
+// A standard mission and each chosen topic have their own resume point.
+// A switch parks even a partially entered answer. A completed round is already saved.
+export const route=(m:Mission)=>m.manual?m.step:-1;
+export function unfinished(p:Player,unit:number) {
+  return [p.active,...p.paused].find(m=>m&&!isClear(m)&&route(m)===unit);
+}
+const passed=(r:Result[])=>r[4].outcome==='self' && r.slice(1).filter(x=>x.outcome==='self').length>=3;
+const recent=(p:Player,step:number)=>p.reports.find(r=>r.step===step);
+function prepare(p:Player,unit:number,random:Random):Mission {
+  const manual=unit>=0, step=manual?unit:focus(p);
+  const intro=step===5 && !p.visits[step];
+  const last=recent(p,step);
+  const gentle=manual?!!last&&!passed(last.results):p.visits[step]>0&&p.streak[step]===0;
+  const review=nextReview(p,manual?step:undefined);
+  const prep=review ?? (!manual&&p.settings.fixed===-1 ? warmup(step,random) : undefined);
+  const tasks:Problem[]=prep?[prep]:[];
   if (!p.visits[0] && step===0 && !prep) {
     tasks.push(...[[3,1],[4,2],[5,4],[3,2]].map(([a,b]): Problem=>({a,b,op:'は',step:0})));
   }
-  while (tasks.length<4) tasks.push(choose(step,tasks,random,gentle,intro));
-  p.active = {id:p.nextId++, slot:nextSlot(p,day), step, intro, gentle, tasks,
-              results:[],current:exercise(tasks[0],random)};
-  return p.active;
+  while (tasks.length<4) tasks.push(choose(step,tasks,random,gentle,intro,undefined,last?.results));
+  return {id:p.nextId++,slot:nextSlot(p),step,intro,gentle,tasks,results:[],
+    current:exercise(tasks[0],random),...(manual?{manual:true}:{})};
+}
+export function startUnit(p:Player,unit:number,random:Random=Math.random) {
+  if (!Number.isInteger(unit)||unit<-1||unit>=levels.length) return;
+  const saved=unfinished(p,unit);
+  if (unit>p.settings.limit&&!saved) return;
+  if (saved&&p.active===saved) return saved;
+  if (p.active&&!isClear(p.active)) p.paused.push(p.active);
+  if (saved) p.paused.splice(p.paused.indexOf(saved),1);
+  const next=saved??prepare(p,unit,random);
+  next.slot=nextSlot(p);
+  p.active=next;
+  return next;
+}
+export function start(p:Player,_day=localDay(),random:Random=Math.random) {
+  return p.active??startUnit(p,-1,random)!;
 }
 
 export function typeNumber(ex: Exercise, digit: string) {
@@ -138,35 +161,32 @@ function updateReviews(p: Player, mission: Mission) {
     if (outcome!=='self') p.reviews.push({problem, priority:outcome, age:mission.id});
   }
   const step=mission.step;
-  const lastFour=mission.results.slice(1);
-  const passed=lastFour[3].outcome==='self' && lastFour.filter(r=>r.outcome==='self').length>=3;
   p.visits[step]++;
-  p.streak[step]=passed?Math.min(2,p.streak[step]+1):0;
+  // A focused practice set updates review history, not the auto-advance streak.
+  if (mission.manual) return;
+  p.streak[step]=passed(mission.results)?Math.min(2,p.streak[step]+1):0;
   if (p.streak[step]===2 && step===p.stage && step<p.settings.limit && p.settings.fixed<0) p.stage++;
 }
 export function memory(results: Result[]): Problem {
   return (results.find(r=>r.outcome==='model') ?? results.find(r=>r.outcome==='help') ?? results[4]).problem;
 }
 
-// Question 5, record and daily reward are applied to the same local save.
+// Submit guards the round id, answer index and outcome. Commit all rewards with Q5.
 function closeMission(p: Player, m: Mission, day: string): Report {
   const first=!p.days.includes(day);
-  const ticket=first && p.days.length<18, core=first && p.days.length<6;
-  m.slot=nextSlot(p,day);
-  const report:Report={id:m.id, day, step:m.step, slot:m.slot, results:m.results, ally:p.ally, first, ticket, core};
+  const report:Report={id:m.id,day,step:m.step,slot:m.slot,results:m.results,ally:p.ally,
+    first,ticket:true,core:true,...(m.manual?{manual:true}:{})};
   updateReviews(p,m);
-  if (ticket) p.queue.push({day,problem:memory(m.results)});
-  if (first) {
-    p.days.push(day);
-    const ally=getCard(p);
-    if (ally) ally.trips++;
-    // A shared hero/support gets a single daily core. Training never spends Rex's cores.
-    for (const id of new Set([p.hero,p.ally])) {
-      const card=getCard(p,id);
-      if (card && card.power<6) {
-        card.power++;
-        (report.trained??=[]).push(id);
-      }
+  if (first) p.days.push(day);
+  p.queue.push({day,problem:memory(m.results)});
+  p.power++;
+  const ally=getCard(p);
+  if (ally) ally.trips++;
+  for (const id of new Set([p.hero,p.ally])) {
+    const card=getCard(p,id);
+    if (card) {
+      card.power++;
+      (report.trained??=[]).push(id);
     }
   }
   p.reports.unshift(report);
@@ -192,23 +212,36 @@ export function advance(p: Player, random: Random = Math.random) {
   }
   if (m.results.length===4) {
     const near=m.results.slice(1).find(r=>r.outcome!=='self')?.problem;
-    m.tasks.push(choose(m.step,m.tasks,random,m.gentle,m.intro,near));
+    m.tasks.push(choose(m.step,m.tasks,random,m.gentle,m.intro,near,recent(p,m.step)?.results));
   }
   m.current=exercise(m.tasks[m.results.length],random);
 }
 
-export function draw(p: Player, random: Random = Math.random) {
-  if (!p.queue.length || p.cards.length>=18) return;
-  const region=Math.floor(p.cards.length/6)*6;
-  const open=[0,1,2,3,4,5].map(i=>i+region).filter(i=>!getCard(p,i));
-  const card: Card={id:pick(open,random), ...p.queue.shift()!,trips:0, checked:false, power:0, used:0, gear:0};
+export const duplicateCores=2;
+export const guarantee=(p:Player)=>p.cards.length<18&&p.repeats>=2;
+export function draw(p:Player,random:Random=Math.random) {
+  if (!p.queue.length) return;
+  const full=p.cards.length===18;
+  const offset=full?0:Math.floor(p.cards.length/6)*6;
+  const pool=Array.from({length:full?18:6},(_,i)=>i+offset);
+  // After two reunions the next rescue is new, while the collection is incomplete.
+  const id=pick(guarantee(p)?pool.filter(i=>!getCard(p,i)):pool,random);
+  const ticket=p.queue.shift()!;
+  const friend=getCard(p,id);
+  if (friend) {
+    friend.power+=duplicateCores;
+    p.repeats=full?0:p.repeats+1;
+    return friend;
+  }
+  p.repeats=0;
+  const card:Card={id,...ticket,trips:0,checked:false,power:0,used:0,gear:0};
   p.cards.push(card);
   return card;
 }
 export function charge(p: Player|Card) {
   if (cores(p)===0) return [];
   const old=level(p);
-  p.used+=cores(p);
+  p.used=p.power;
   const unlocked=[1,2].filter(n=>n>old && n<=level(p));
   if (unlocked.length) p.gear=level(p);
   return unlocked;

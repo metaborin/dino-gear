@@ -1,20 +1,21 @@
 import {actor, goals, grades, roster, zones} from './islands.js';
 import {expression,range} from './math.js';
 import {
-  companionRank, cores, equipped, getCard, isClear, localDay, nextSlot, trainee, type Card,
+  clears, companionRank, cores, duplicateCores, equipped, getCard, guarantee, isClear, nextSlot, stars, trainee, unfinished, type Card,
   type Player, type Report
 } from './session.js';
-import {button as b, claw, face, image, logo, meter, pad, portrait, reel, sparkles, statusBar, svg} from './ui.js';
+import {button as b, claw, face, glow, image, logo, meter, pad, portrait, reel, sparkles, starBadge, statusBar, svg} from './ui.js';
 
 import {progress} from './training.js';
+import {shortUnit,unitButton} from './modes.js';
 export {growth,team} from './training.js';
 
 const chooseStar=()=>b('heroes',svg('swap')+'しゅやくを えらぶ','swap-hero');
 const rank=(card?:Card)=>card?['base','silver','gold'][companionRank(card)]:'locked';
 const count=(n:number)=>`<small>${n} / 18 たい</small>`;
-function fan(p:Player,ids:number[],all=false) {
+function fan(p:Player,ids:number[]) {
   const pool=Array.from(new Set([...ids,0,1,2])).slice(0,3);
-  return `<span class="fan ${all?'all':''}">${pool.map(id=>equipped(p,id)?image(actor(0,id,equipped(p,id)).file,'','fitted'):image('ally'+id)).join('')}</span>`;
+  return `<span class="fan">${pool.map(id=>equipped(p,id)?image(actor(0,id,equipped(p,id)).file,'','fitted'):image('ally'+id)).join('')}</span>`;
 }
 
 export function soundSwitch(p:Player) {
@@ -22,33 +23,32 @@ export function soundSwitch(p:Player) {
   return b('sound',svg(on?'speaker':'mute')+'おと '+(on?'オン':'オフ'),'sound',`aria-pressed="${on}"`);
 }
 export function home(p:Player,animated:boolean) {
-  const today=localDay(),active=p.active,done=p.days.includes(today);
-  const slot=active?.slot??nextSlot(p,today),unit=trainee(p,p.hero)!;
+  const active=p.active??unfinished(p,-1);
+  const slot=p.active?.slot??nextSlot(p),unit=trainee(p,p.hero)!,starCount=stars(unit);
   const star=actor(p.gear,p.hero,equipped(p,p.hero));
   const ally=getCard(p), n=p.cards.length, tickets=p.queue.length;
-  const status=active?(isClear(active)?'クリア！':`いま ${Math.min(5,active.results.length+1-Number(!!active.current.outcome))}もんめ`):done?'きょうは クリア！':'ミッション '+pad(slot+1);
-  const start=active?(isClear(active)?'クリアを みる':'つづきから'):done?'もう５もん':'５もん スタート';
+  const status=active?(isClear(active)?'クリア！':`いま ${Math.min(5,active.results.length+1-Number(!!active.current.outcome))}もんめ`):'ミッション '+pad(slot+1);
+  const start=active?(isClear(active)?'クリアを みる':'つづきから'):'５もん スタート';
   const team=ally?b('card-'+ally.id,portrait(ally.id,animated,false,'portrait',ally.gear)+`<span>サポート<b>${roster[ally.id][1]}</b></span>`,'companion '+rank(ally)):'';
-  const primary=done&&!active ? b('rest','おしまい','primary launch')+b('start',start+svg('next'),'quiet extra') :
-    b('start',start+svg('next'),'primary launch');
+  const primary=b('start',start+svg('next'),'primary launch');
   return `<section class="hero">
-    <div class="scene">${reel(p.gear,animated,p.hero,equipped(p,p.hero))}</div>
+    <div class="scene">${reel(p.gear,animated,p.hero,equipped(p,p.hero))}${glow(starCount)}</div>
     <div class="homecopy">${logo}
       <div class="mission">
-        <div class="location">${status}<i></i>${zones[Math.floor(slot/6)]}</div>
-        <h2>${done&&!active?'きょうも おつかれさま！':goals[slot][0]}</h2>
+        <div class="location">${status}<i></i>${active?.manual?shortUnit(active.step):zones[Math.floor(slot/6)]}</div>
+        <h2>${goals[slot][0]}</h2>
       </div>
-      <div class="startrow">${primary}</div>
+      <div class="startrow">${primary}${unitButton()}</div>
     </div>
-    ${b('roar',`<span class="pilot ${star.short.length>7?'long-name':''}">${claw}${star.short} ${svg('burst')}</span>`,'dino-touch',`aria-label="${star.name}が ほえる"`)}
+    ${b('roar',`<span class="pilot ${star.short.length>7?'long-name':''}">${starCount?starBadge(starCount):claw}${star.short} ${svg('burst')}</span>`,'dino-touch',`aria-label="${star.name}が ほえる"`)}
     ${team}${soundSwitch(p)}
   </section>
   <nav class="dock" aria-label="きちの メニュー">
     ${b('growth',image(star.file,'',p.hero>=0?'fitted':'')+`<span class="docktext"><b>そだてる</b>${meter(unit.used,6,cores(unit))}<small>${progress(p,p.hero)}</small></span>`,'dock-item growing'+(cores(unit)?' ready':''))}
-    ${b('hangar',image('pod')+`<span class="docktext"><b>ガチャ</b><small>${tickets?tickets+'かい ひける！':n===18?'みんな そろった！':done?'きょうは おしまい':'５もんで １かい'}</small></span>`,'dock-item gacha'+(tickets?' ready':''))}
+    ${b('hangar',image('pod')+`<span class="docktext"><b>ガチャ</b><small>${tickets?tickets+'かい ひける！':'５もんで １かい'}</small></span>`,'dock-item gacha'+(tickets?' ready':''))}
     ${b('book',fan(p,p.cards.map(c=>c.id))+`<span class="docktext"><b>ずかん</b>${count(n)}</span>`,'dock-item book')}
   </nav>
-  <footer class="strip with-heroes"><span>${svg('shield')}しゅつどう　${p.days.length}にち</span>
+  <footer class="strip with-heroes"><span>${svg('shield')}しゅつどう　${clears(p)}かい</span>
     ${chooseStar()}
     ${b('parent',svg('settings')+'おうちの方へ','quiet')}</footer>`;
 }
@@ -56,17 +56,16 @@ export function home(p:Player,animated:boolean) {
 export function rest(p:Player,animated:boolean) {
   return `<section class="hero rest"><div class="scene">${reel(p.gear,animated,p.hero,equipped(p,p.hero))}</div>
     <div class="homecopy"><span class="location">${claw}ミッション かんりょう</span>
-    <h1>また あおう！</h1><p>きょうも ５もん がんばったね。</p>
+    <h1>また あおう！</h1><p>これまでに ${clears(p)*5}もん がんばったね！</p>
     ${b('home',svg('home')+'きちへ','secondary')}</div></section>`;
 }
 
 export function results(p:Player,r:Report,animated:boolean) {
   const zone=Math.floor(r.slot/6);
-  const ally=getCard(p,r.ally);
   const trainees=(r.trained??[]).filter(id=>getCard(p,id));
-  const gains=[r.ticket?svg('ticket')+'チケット ＋１':'',r.core?svg('bolt')+(trainees.length?'レックス ':'コア ')+'＋１':'',
-    ...trainees.map(id=>svg('bolt')+roster[id][1]+' ＋１'),
-    ally&&r.first?roster[ally.id][1]+'と '+ally.trips+'にちめ':''].filter(Boolean);
+  const gains=[r.ticket?svg('ticket')+'ガチャけん ＋１':'',r.core?svg('bolt')+(trainees.length?'レックス コア':'コア')+' ＋１':'',
+    ...trainees.map(id=>svg('bolt')+roster[id][1]+' ＋１')].filter(Boolean);
+  const repeat=r.manual&&r.step<=p.settings.limit;
   const last=r.results[4];
   const praise=last.outcome==='self' ? '「'+expression(last.problem)+(last.problem.op==='は'?' □':'')+'」も ひとりで できたね！':
     'さいごまで いっしょに できたね！';
@@ -77,31 +76,37 @@ export function results(p:Player,r:Report,animated:boolean) {
     ${b('again',svg('replay')+'もういちど ほえる','replay',`aria-label="${actor(p.gear,p.hero,equipped(p,p.hero)).name}が もういちど ほえる"`)}
   </section>
   <div class="rewards">
-    <div><h2>${r.first?'５もん やりきった！':'れんしゅう かんりょう！'}</h2>
+    <div class="prize-copy"><h2>${r.manual?`<span>${shortUnit(r.step)}</span>　`:''}<span>５もん やりきった！</span></h2>
     <div class="gain">${gains.map(item=>`<b>${item}</b>`).join('')}</div><p>${praise}</p></div>
-    <div class="actions">
-    ${p.queue.length?b('hangar','ガチャへ'+svg('next'),'primary'):''}
-    ${trainees.length?b('growth-'+trainees[0],'そだてる','secondary'):cores(p)?b('growth-rex','そだてる','secondary'):b('book','ずかんへ','secondary')}
-    ${b('rest','おしまい','quiet')}</div></div>`;
+    <div class="actions play-more">
+      ${p.queue.length?b('hangar',svg('ticket')+'ガチャへ','primary'):b('book','ずかんへ','primary')}
+      ${b('repeat','もう５もん'+svg('next'),'secondary',repeat?`aria-label="${shortUnit(r.step)}を もう５もん"`:'')}
+      ${b(trainees.length?'growth-'+trainees[0]:'growth-rex',svg('bolt')+'そだてる','quiet')}
+      ${b('rest','おしまい','quiet')}
+      ${unitButton()}
+    </div>
+  </div>`;
 }
 
 export function hangar(p:Player) {
-  const n=p.cards.length, z=Math.min(2,Math.floor(n/6)), ready=p.queue.length>0, goal=n===18;
-  const done=p.days.includes(localDay());
-  const thumbs=range(6).map(i=>{
-    const id=6*z+i,owned=!!getCard(p,id);
+  const n=p.cards.length,full=n===18,z=Math.min(2,Math.floor(n/6)),ready=p.queue.length>0;
+  const thumbs=range(full?18:6).map(i=>{
+    const id=full?i:6*z+i,owned=!!getCard(p,id);
     return `<span class="mini ${owned?'':'unknown'}">${owned?face(id,p.gear,equipped(p,id)):image('ally'+id,'？')}</span>`;
   }).join('');
-  return statusBar('レスキュー ガチャ',goal?'18 / 18':svg('ticket')+' '+p.queue.length)+
-  `<section class="hangar split">
-    ${goal?fan(p,p.cards.slice(-3).map(c=>c.id),true):b('draw',image('pod','レスキュー カプセル')+'<i class="scan"></i>','pod',ready?'aria-label="カプセルを あける"':'disabled')}
+  const active=p.active??unfinished(p,-1);
+  const next=guarantee(p),again=active?(isClear(active)?'クリアを みる':'つづきから'):'５もん スタート';
+  return statusBar('レスキュー ガチャ',svg('ticket')+' '+p.queue.length+'まい')+`
+  <section class="hangar split">
+    ${b('draw',image('pod','レスキュー カプセル')+'<i class="scan"></i>','pod',ready?'aria-label="カプセルを あける"':'disabled')}
     <div class="sidecopy">
-      <div class="location">${goal?'ずかん かんせい':zones[z]+'　'+(n-z*6)+' / ６たい'}</div>
-      <h2>${goal?'18たい そろった！':ready?'だれが くるかな？':done?'きょうは おしまい！':'５もんで １かい！'}</h2>
-      <div class="miniatures">${thumbs}</div>
-      <p>${goal?'すきな なかまと でかけよう！':ready?'まだ いない なかまが くるよ。':done?'つぎの しゅつどうを おたのしみに。':'きょうの ミッションで チケットを ゲット！'}</p>
-      <div class="actions">${ready?b('draw','ガチャを ひく'+svg('next'),'primary'):goal?b('book','ずかんへ','primary'):done?b('home','きちへ','secondary'):b('start',(p.active?'つづきから':'５もん スタート')+svg('next'),'primary')}
-      ${ready?`<span>チケット ${p.queue.length}まい</span>`:''}</div>
+      <div class="location">${full?'ずかん かんせい　18 / 18':zones[z]+'　'+(n-z*6)+' / ６たい'}</div>
+      <h2>${!ready?'５もんで １かい！':next?'あと '+(6-n%6)+'たい！':full?'だれの コアかな？':'だれが くるかな？'}</h2>
+      <div class="miniatures ${full?'complete':''}">${thumbs}</div>
+      ${next?`<p class="guaranteed">${svg('star')}つぎは かならず あたらしい なかま！</p>`:
+        `<p class="bonus-info">${full?'18たいの だれかに':'おなじ なかまが でたら'} <b>${svg('bolt')}コア ＋${duplicateCores}</b></p>`}
+      <div class="actions">${ready?b('draw','ガチャを ひく'+svg('next'),'primary')+
+        `<span>ガチャけん ${p.queue.length}まい</span>`:b('start',again+svg('next'),'primary')+unitButton()}</div>
     </div>
   </section>`;
 }
@@ -132,14 +137,15 @@ function holo(p:Player,id:number,large:boolean,moving:boolean) {
   const form=card?.gear?actor(0,id,card.gear):undefined;
   const css='card '+rank(card)+(here?' chosen':'')+(large?' display-card':'');
   const content=`<span class="art">${portrait(id,!!card&&moving,large,id===14?'tall':'',card?.gear)}
-    ${card?'<span class="foil"></span>':'<strong>?</strong>'}
-    <span class="number">${pad(id+1)}</span>
+    ${card?'<span class="foil"></span>'+glow(stars(card)):'<strong>?</strong>'}
+    <span class="number">${pad(id+1)}${card&&id!==14?starBadge(stars(card)):''}</span>
+    ${card&&id===14?starBadge(stars(card)):''}
     ${card?.checked?`<span class="checked">${svg('check')}</span>`:''}
     ${!large&&main?'<span class="main-badge">'+svg('star')+'しゅやく</span>':''}
     ${!large&&here?'<span class="picked">'+(main?svg('shield'):'いっしょ')+'</span>':''}
     ${large&&card?'<span class="hear-badge">'+svg('burst')+'なきごえ</span>':''}</span>
     <span class="idline">${title}${card?.gear?`<small class="suit-rank grade${card.gear}">${grades[card.gear]}</small>`:badge?'<small>'+badge+' カード</small>':''}</span>`;
-  const attrs=`aria-label="${name} ${badge?badge+' カード':''}${form?' '+grades[card!.gear]+' '+form.name:''}${card?.checked?' じぶんで できた':''}${here?' いっしょ':''}${main?' ホームの しゅやく':''}${card&&large?' なきごえ':''}"`;
+  const attrs=`aria-label="${name} ${badge?badge+' カード':''}${form?' '+grades[card!.gear]+' '+form.name:''}${card&&stars(card)?' スター '+stars(card):''}${card?.checked?' じぶんで できた':''}${here?' いっしょ':''}${main?' ホームの しゅやく':''}${card&&large?' なきごえ':''}"`;
   if (large&&card) return b('hear',content,css,attrs);
   return large?`<div tabindex="0" role="img" class="${css}" ${attrs}>${content}</div>`:
     b('card-'+id,content,css,attrs);
@@ -151,10 +157,10 @@ export function gallery(p:Player,z:number,moving:boolean) {
     <div class="deck">${range(6).map(i=>holo(p,z*6+i,false,moving)).join('')}</div>
     <footer class="strip with-heroes">${b('home','きちへ','quiet')}${chooseStar()}${b('hangar','ガチャへ'+svg('next'),'quiet')}</footer>`;
 }
-export function detail(p:Player,id:number,reveal:boolean,moving:boolean) {
+export function detail(p:Player,id:number,reveal:boolean,moving:boolean,duplicate=false) {
   const ally=getCard(p,id),a=roster[id],z=Math.floor(id/6);
-  const days=ally?.trips??0;
-  const badge=days>=6?'きん カード！':`あと ${(days<3?3:6)-days}にちで ${days<3?'ぎん':'きん'}`;
+  const trips=ally?.trips??0;
+  const badge=trips>=6?'きん カード！':`あと ${(trips<3?3:6)-trips}かいで ${trips<3?'ぎん':'きん'}`;
   const memory=ally?expression(ally.problem)+(ally.problem.op==='は'?' □':''):'';
   const homeChoice=id===p.hero?
     b('home',svg('star')+'しゅやく・きちへ','main-action selected-star'):
@@ -162,17 +168,21 @@ export function detail(p:Player,id:number,reveal:boolean,moving:boolean) {
   const support=b('pair',p.ally===id?'いっしょに きちへ':'いっしょに いく'+svg('next'),'primary');
   const train=ally?b('growth-'+id,svg('bolt')+'そだてる','train-card'+(cores(ally)?' available':'')):'';
   const actions=`<div class="actions recruitment">${homeChoice}${support}${train}</div>`;
-  const reunion=ally?`<div class="trips">${days}にち いっしょ　${badge}${meter(Math.min(days,6))}</div>
+  const reunion=ally?`<div class="trips">${trips}かい いっしょ　${badge}${meter(Math.min(trips,6))}</div>
     ${actions}
     ${b('practice',(ally.checked?svg('check'):'')+memory+' を とく'+svg('next'),'practice-again')}`:'';
-  return statusBar(reveal?'なかま ゲット！':'たいん カード',ally?soundSwitch(p):'No. '+pad(id+1),reveal?'home':'gallery',reveal?'きちへ':'ずかん')+`
+  const also=p.queue.length?b('draw',svg('ticket')+'もう１かい ひく（'+p.queue.length+'まい）','practice-again'):
+    b('repeat',(p.active?(isClear(p.active)?'クリアを みる':'つづきから'):'もう５もん')+svg('next'),'practice-again');
+  const bonus=duplicate&&ally?`<div class="bonus-grant"><b>${svg('bolt')}コア ＋${duplicateCores}</b>
+    <span>もっている コア ${cores(ally)}こ</span></div>`:'';
+  return statusBar(reveal?duplicate?'また あえた！':'なかま ゲット！':'たいん カード',ally?soundSwitch(p):'No. '+pad(id+1),reveal?'home':'gallery',reveal?'きちへ':'ずかん')+`
     <section class="profile split ${reveal?'reveal':''}">
       <div class="exhibit">${reveal?sparkles():''}${holo(p,id,true,moving)}</div>
       <div class="sidecopy"><div class="location">${zones[z]}${id===p.ally?'　'+svg('shield')+' サポート':''}</div>
        <h2>${ally?actor(0,id,ally.gear).name:'まだ いない なかま'}</h2>
        ${ally?`<p class="talent">${ally.gear?actor(0,id,ally.gear).ability:'とくい　'+a[2]}</p>`+
-       (reveal?`<blockquote>「${a[3]}」</blockquote>
-       ${actions}${b('home','あとで えらぶ','practice-again')}`:reunion):
+       (reveal?`${duplicate?bonus:`<blockquote>「${a[3]}」</blockquote>`}
+       ${actions}${also}`:reunion):
        `<p>この しまの ガチャで あえるよ。</p><div class="actions">${b('gallery','ずかんへ','secondary')}</div>`}
       </div>
     </section>`;

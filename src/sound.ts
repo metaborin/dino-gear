@@ -94,7 +94,7 @@ export function silence() {
   stopSpeech();
 }
 
-type Sound='tap'|'start'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
+type Sound='tap'|'start'|'star'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
 export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
   if (!settings.sound || !ctx || !master || !settings.volume) return;
   master.gain.value=settings.volume/100;
@@ -103,6 +103,9 @@ export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
     case 'lift': note(335,610,.14,.17); break;
     case 'fill': note(340+param*31,500+param*29,.25,.21); break;
     case 'start':
+    case 'star':
+      [660,880,988,1320,1760].forEach((hz,i)=>note(hz,hz,.36,.13,i*.075));
+      break;
     case 'charge': note(178,840,.42,.18,0,'triangle'); note(654,987,.32,.17,.14); break;
     case 'success':
       [523,659,784,1046].slice(0,3+(param===5?1:0)).forEach((h,i)=>note(h,h,.39,.16,.073*i)); break;

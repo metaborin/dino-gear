@@ -1,4 +1,5 @@
 import { answer, equation, expression, range, reading } from './math.js';
+import { shortUnit } from './modes.js';
 import { guide } from './hints.js';
 import { equipped } from './session.js';
 import { button as b, disabled, face, sparkles, svg } from './ui.js';
@@ -92,7 +93,7 @@ export function practiceView(p, l) {
     const meter = practice ? 'カードの １もん' :
         energy(index + Number(done), done) + `<span>${index + 1} もんめ</span>`;
     const header = `<header class="quiz-head">${topLeft}
-   <div class="progress">${meter}</div>
+   <div class="progress">${!practice && p.active?.manual ? `<strong class="quiz-topic">${shortUnit(p.active.step)}</strong>` : ''}${meter}</div>
    ${b('speak', svg('speaker') + (l.spoken ? 'とじる' : 'よみあげ'), 'quiet', `aria-pressed="${l.spoken}"`)}</header>`;
     const support = `<div class="coach">${buddy}<p>${l.spoken ? lessonVoice(l) : message(l)}</p></div>`;
     const left = `<section class="problem">

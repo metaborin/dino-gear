@@ -21,7 +21,7 @@ function unlocked(n) {
   const p=newPlayer();
   for(let i=1;i<=n;i++) {
     complete(p,i);
-    draw(p,()=>0);
+    draw(p,()=>((i-1)%6+.5)/6);
   }
   return p;
 }

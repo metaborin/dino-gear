@@ -3,6 +3,7 @@ import {range} from './math.js';
 
 export const pad=(n:number)=>String(n).padStart(2,'0');
 const icons={
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   swap:'<path d="M3 7h18l-4-4m4 14H3l4 4"/>',
   star:'<path d="m12 2 3 6.6 7 .8-5.1 5 1.3 7L12 18l-6.2 3.4 1.3-7-5.1-5 7-.8Z" fill="currentColor" stroke-width="1.2"/>',
   next:'<path d="m9 5 7 7-7 7"/>',
@@ -33,7 +34,17 @@ export function face(id:number,gear=0,tier=0) {
   return tier?image(look.file,look.name,'portrait fitted'):image('ally'+id,roster[id][0],'portrait');
 }
 export const claw='<span class="claw" aria-hidden="true"><i></i><i></i><i></i></span>';
-export const meter=(n:number,length=6,pending=0)=>`<span class="meter" role="img" aria-label="${length}このうち ${n}こ${pending?'　もっている コア '+pending+'こ':''}">${range(length).map(i=>`<i class="${n>i?'on':n+pending>i?'banked':''}"></i>`).join('')}</span>`;
+export function starBadge(count:number) {
+  if (!count) return '';
+  return `<span class="star-badge aura${aura(count)}" role="img" aria-label="スター ${count}こ">${svg('star')}${count}</span>`;
+}
+export const aura=(count:number)=>count>=6?3:count>=3?2:count?1:0;
+export function glow(count:number) {
+  if (!count) return '';
+  return `<span class="star-light aura${aura(count)}" aria-hidden="true">${range(12).map(i=>
+    `<i style="--sx:${(i*57+26)%97}%;--sy:${(i*37+11)%98}%;--lag:-${.3+i*.41}s"></i>`).join('')}</span>`;
+}
+export const meter=(n:number,length=6,pending=0)=>`<span class="meter" role="img" aria-label="${length}このうち ${Math.min(n,length)}こ${pending?'　もっている コア '+pending+'こ':''}">${range(length).map(i=>`<i class="${n>i?'on':n+pending>i?'banked':''}"></i>`).join('')}</span>`;
 export const statusBar=(title:string,data='',back='home',backLabel='きちへ')=>`<header class="statusbar">${button(back,svg('back')+backLabel,'quiet')}<h1>${title}</h1><strong>${data}</strong></header>`;
 
 export const logo=`<h1 class="brand">

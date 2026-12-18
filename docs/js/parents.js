@@ -1,6 +1,6 @@
 import { equation, levels } from './math.js';
 import { forms, goals, grades, roster, zones } from './islands.js';
-import { focus, isClear, nextReview, stats } from './session.js';
+import { clears, focus, isClear, nextReview, stats } from './session.js';
 import { suggestion } from './hints.js';
 import { button as b, image, pad, statusBar, svg } from './ui.js';
 function detail(results) {
@@ -17,12 +17,13 @@ function selectLevel(id, selected, label, max, auto = false) {
 export function parents(p, cache, previewId, previewTier) {
     const { settings: v, active, reports } = p;
     const latest = reports[0], review = nextReview(p);
+    const pending = active && !isClear(active) ? [active, ...p.paused] : p.paused;
     const n = focus(p);
     const where = review ?? latest?.results[4].problem;
     const counts = latest ? stats(latest.results) : [0, 0, 0];
     const log = reports.map((r, i) => `<details ${i === 0 ? 'open' : ''}>
-     <summary>${r.day}　${levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
-     <p>ミッション ${pad(r.slot + 1)}　${goals[r.slot][0]}　${r.first ? 'その日最初の５問' : '追加練習'}</p>
+     <summary>${r.day}　${r.manual ? '単元別　' : ''}${levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
+     <p>ミッション ${pad(r.slot + 1)}　${goals[r.slot][0]}　${r.ticket && r.core ? 'ガチャ券とコアを獲得' : r.ticket ? 'ガチャ券を獲得' : r.core ? 'コアを獲得' : '記録済み'}</p>
      ${detail(r.results)}
     </details>`).join('');
     return statusBar('おうちの方へ', '', 'home') + `
@@ -32,8 +33,8 @@ export function parents(p, cache, previewId, previewTier) {
     </nav>
     <section id="progress">
      <h2>学習記録</h2>
-     <p>これまでに ${p.days.length} 日、${p.nextId - 1 - Number(!!active && !isClear(active))} 回のミッションを完了しました。</p>
-     ${active && !isClear(active) ? `<div class="in-progress"><h3>途中　${active.results.length} / ５問</h3>${detail(active.results)}<p>再開するときの式は ${equation(active.current.problem, false)} です。</p></div>` : ''}
+     <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
+     ${pending.map(m => `<div class="in-progress"><h3>途中　${m.manual ? '単元別' : '通常'}　${levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem, false)} です。</p></div>`).join('')}
      ${latest ? `<h3>直近の５問　${latest.day}</h3>
        <div class="stats">${['自分で', '手助けあり', '見本を見た'].map((x, i) => `<div><span>${x}</span><strong>${counts[i]}<small> 問</small></strong></div>`).join('')}</div>
        <p>「自分で」は初回に追加ヒントなしで正解。「手助けあり」はヒントや再挑戦で正解。「見本を見た」は完成した式を確認した問題です。</p>` : '<p>１回５問を終えると、式ごとの記録がここに残ります。</p>'}
@@ -43,13 +44,14 @@ export function parents(p, cache, previewId, previewTier) {
     </section>
     <section id="range">
      <h2>練習範囲</h2>
-     <p>次に始める５問は <strong>${levelLabel(n)}</strong> です。${active ? '途中の問題には変更を反映しません。' : ''}</p>
+     <p>通常モードで次に始める５問は <strong>${levelLabel(n)}</strong> です。${active || p.paused.length ? '途中の問題には変更を反映しません。' : ''}</p>
      <div class="settings">
        ${selectLevel('limit', v.limit, '学校で習った範囲の上限', levels.length - 1)}
-       ${selectLevel('fixed', v.fixed, '練習する内容', v.limit, true)}
+       ${selectLevel('fixed', v.fixed, '通常モードで練習する内容', v.limit, true)}
        ${v.fixed < 0 ? selectLevel('stage', n, 'おまかせの現在位置', v.limit) : ''}
      </div>
      <p>おまかせでは、最後の１問を含めて２～５問目のうち３問以上を自分で解けた回が、２回続くと進みます。１問目は範囲内の復習か準備です。単元を指定すると、その範囲に絞って練習します。</p>
+     <p>ホームの「たんげんを えらぶ」では、上限の範囲で１つの単元だけを５問練習できます。通常モードの設定や進級判定は変わりません。途中で「やすむ」を押すと、単元ごとに答えやヒントの続きから再開できます。</p>
     </section>
     <section id="effects">
      <h2>音と演出</h2>
@@ -82,10 +84,11 @@ export function parents(p, cache, previewId, previewTier) {
     </section>
     <section id="data">
      <h2>ごほうびと保存</h2>
-     <p>その日最初の５問を、ヒントや見本を使っても最後まで取り組めば達成です。ガチャ券は集めた日数で18日目まで、コアは６日目まで。休んでも失いません。各地域６体は重複せず、残った仲間から同じ確率で選びます。課金と広告はありません。</p>
-     <p>レックスはコア３個でジェット、６個でソーラー装備になります。その日最初の５問を終えた時点で、主役とサポートの仲間も各１個、専用コアを受け取ります。兼任している場合は１個です。合計６個まで貯まり、レックスの分は減りません。</p>
-     <p>「そだてる」でコアを入れると、仲間は累計３個でシルバー、６個でゴールドに進化します。以前のサポート日数も最大６日分を引き継ぎます。開放した姿にはいつでも着替えられます。</p>
-     <p>カードの枠はサポート３日で銀、６日で金です。カードの式を１回目に自力で正解すると印がつきます。</p>
+     <p>通常モードでも単元別でも、５問を終えるたびにガチャ券１枚とレックスのコア１個が手に入ります。同じ日に何回でも受け取れます。ヒントや見本を使っても同じです。図鑑の１問復習は対象外です。課金や広告はありません。</p>
+     <p>５問目の時点で主役とサポートの仲間も専用コアを各１個受け取ります。同じ仲間が兼任するときは１個です。サポートで参加した回数が３回で銀、６回で金のカード枠になります。これまでの参加日数はそのまま回数に引き継ぎます。</p>
+     <p>ガチャは今の島の６体から同じ確率で選びます。すでにいる仲間なら、その仲間のコアが２個増え、最初の出会いの式や装備は残ります。重複が２回続いたら次は未入手の仲間から選びます。６体そろうと次の島へ進み、全員そろった後は毎回18体から選びます。</p>
+     <p>「そだてる」でコアを入れると、累計３個と６個で進化します。レックスはジェット、ソーラーに、仲間はシルバー、ゴールドになります。開放済みの姿にはいつでも着替えられます。７個目からは１個につきスターが１つ増え、１個で青、３個で金、６個で虹色に輝きます。</p>
+     <p>図鑑のカードにある出会いの式を１回目に自力で正解すると、チェックが付きます。</p>
      <p>ホームの「しゅやくを えらぶ」や、手に入れた仲間のカードで主役を交代できます。主役はホームとクリアの演出に登場します。「いっしょに いく」で選ぶサポート役や、レックスの装備は別々に保存されます。</p>
      <p>１ブラウザーに１人分を保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>
      <p id="offline">${cache}</p>
@@ -103,6 +106,6 @@ export function parents(p, cache, previewId, previewTier) {
 export function confirmReset() {
     return statusBar('記録の削除', '', 'parent', '戻る') + `<div class="family danger">
     <h2>ダイノギアの記録をすべて消しますか？</h2>
-    <p>このブラウザーの学習記録、途中の問題、仲間、装備、チケット、設定がすべて消えます。元に戻せません。</p>
+    <p>このブラウザーの学習記録、途中の問題、仲間、装備、ガチャ券、コア、スター、設定がすべて消えます。元に戻せません。</p>
     <div class="actions">${b('parent', 'やめる', 'primary')}${b('reset', 'すべて消す', 'delete')}</div></div>`;
 }
