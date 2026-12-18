@@ -1,0 +1,78 @@
+import {actor,forms,grades,roster} from './islands.js';
+import {cores,level,localDay,trainee,type Player} from './session.js';
+import {button as b,claw,face,image,meter,reel,statusBar,svg} from './ui.js';
+
+const target=(id:number)=>'growth-'+(id<0?'rex':id);
+const short=(id:number)=>id<0?'レックス':roster[id][1];
+export function progress(p:Player,id:number) {
+  const unit=trainee(p,id)!;
+  if (unit.used===6) return 'フルそうび！';
+  if (cores(unit)) return unit.used+cores(unit)>=(level(unit)+1)*3?'しんか できる！':'コアを いれよう';
+  return 'あと '+((level(unit)+1)*3-unit.used)+'こで しんか';
+}
+
+export function team(p:Player,selected:number) {
+  const ids=[-1,...p.cards.map(c=>c.id).sort((a,b)=>a-b)];
+  const grid=ids.map(id=>{
+    const unit=trainee(p,id)!;
+    const pending=cores(unit),rank=level(unit);
+    const label=progress(p,id);
+    return b(target(id),face(id,p.gear,unit.gear)+`<span class="hero-text">
+      <b>${short(id)}</b>${meter(unit.used,6,pending)}<small>${pending?svg('bolt'):''}${label}</small>
+      </span>${svg('next')}`,'hero-choice trainee rank'+rank+(pending?' available':''),
+      `aria-label="${id<0?'レックス':roster[id][0]}を そだてる　${unit.used} / 6　${label}" aria-pressed="${id===selected}"`);
+  }).join('');
+  return statusBar('そだてる なかま',ids.length+' たい','growthBack','もどる')+`
+   <section class="roster training-list">
+    <h2>だれを そだてる？</h2>
+    <p>しゅやくと サポートは １にちに コア １こずつ！</p>
+    <div class="crew-list">${grid}</div>
+   </section>`;
+}
+
+// All three poses can be inspected. Spending cores and wearing a suit are
+// separate actions. Previewing a locked form never updates the notebook.
+export function growth(p:Player,show:number,animated:boolean,placed=false,id=-1) {
+  const unit=trainee(p,id);
+  if (!unit) return team(p,-1);
+  const suit=actor(show,id,show),unlocked=level(unit),open=show<=unlocked;
+  const pending=cores(unit),used=unit.used,wearing=unit.gear===show;
+  const buddy=id>=0,active=p.hero===id||p.ally===id;
+  const ready=used+pending>=(unlocked+1)*3;
+  const label=!open?'みほん　コア '+show*3+'こで しんか':wearing?'そうびちゅう':buddy?grades[show]+' そうび':forms[show][1];
+  const explanation=pending?'もっている コア '+pending+'こ'+(ready?'　しんか できる！':''):
+    used===6?'ぜんぶ そろった！':buddy&&!active?'しゅやくか サポートで コアを ゲット！':
+    p.days.includes(localDay())?'つぎの ひの ５もんで コア １こ':'きょうの ５もんで コア １こ';
+  const choices=[0,1,2].map(i=>{
+    const pose=actor(i,id,i),locked=i>unlocked;
+    const state=locked?svg('lock')+'コア '+i*3+'こ':i===unit.gear?'そうびちゅう':'つかえる';
+    return b('form-'+i,(buddy?'<span class="suit-thumb">'+image(pose.file,'','fitted')+'</span>':image(pose.file))+
+      `<span><b>${buddy?grades[i]:pose.name}</b><small>${state}</small></span>`,
+      'choice grade'+i+(show===i?' selected':''),
+      `aria-label="${buddy?grades[i]+'　':''}${pose.name}　${locked?'コア '+i*3+'こ':state}" aria-pressed="${show===i}"`);
+  }).join('');
+  const change=buddy&&!active&&wearing&&used<6&&!pending;
+  const play=open&&show>0&&animated?b('replayEquip',svg('replay')+'しんかを みる','replay'):'';
+  const controls=[
+    pending?b('charge',svg('bolt')+'コアを いれる','primary'):'',
+    open&&!wearing?b('wear','そうびする',pending?'secondary':'primary'):'',
+    change?b('hero-'+id,svg('home')+'しゅやくにする',open&&!wearing?'secondary':'primary'):'',
+    !pending&&!change&&(!open||wearing)?b('home','きちへ','secondary'):''
+  ].join('');
+  return statusBar(short(id)+'を そだてる',svg('bolt')+' '+used+' / 6')+`
+   <section class="hero evolution ${open?'':'preview'} ${buddy?'suit grade'+show:''}">
+    <div class="scene">${reel(show,animated&&open,id,show)}</div>
+    <div class="homecopy">
+     <div class="location">${open?claw:svg('lock')}${label}</div>
+     <h2>${suit.name}</h2><p>${suit.ability}</p>
+     <div class="cores ${placed?'powerup':''}">${meter(used,6,pending)}<b>${explanation}</b></div>
+     <div class="actions">${controls}</div>
+    </div>${play}
+   </section>
+   <div class="options">${choices}</div>
+   <footer class="strip train-nav">
+     ${buddy?b('card-'+id,'カードへ','quiet'):b('book','ずかんへ','quiet')}
+     ${p.cards.length?b('team',svg('swap')+'そだてる なかま','swap-hero'):''}
+     ${buddy&&id!==p.hero&&wearing&&!change?b('hero-'+id,svg('home')+'しゅやくに', 'quiet'):b('hangar','ガチャへ'+svg('next'),'quiet')}
+   </footer>`;
+}

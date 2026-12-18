@@ -18,10 +18,14 @@ export type Mission = {
 export type Review = { problem: Problem; priority: 'help' | 'model'; age: number };
 export type Report = {
   id: number; day: string; slot: number; step: number; results: Result[];
-  ally: number; first: boolean; core: boolean; ticket: boolean;
+  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[];
 };
 export type Ticket = { day: string; problem: Problem };
-export type Card = Ticket & { id: number; checked: boolean; trips: number };
+export type Card = Ticket & {
+  id: number; checked: boolean; trips: number;
+  // power is lifetime cores earned by this companion, capped at six.
+  power: number; used: number; gear: number;
+};
 export type Player = {
   version: 1; revision: number; nextId: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
@@ -46,9 +50,17 @@ export function nextSlot(player: Player, today: string) {
   const index = player.days.indexOf(today);
   return (index>=0 ? index : player.days.length)%18;
 }
-export const level = (p: Player) => Math.floor(p.used/3);
-export const cores = (p: Player) => Math.min(p.days.length,6)-p.used;
+export const level = (unit: Player|Card) => Math.floor(unit.used/3);
+export const cores = (unit: Player|Card) => ('days' in unit?Math.min(unit.days.length,6):unit.power)-unit.used;
 export const getCard = (p: Player, id=p.ally) => p.cards.find(c=>c.id===id);
+export const trainee=(p:Player,id:number) => id===-1?p:Number.isInteger(id)?getCard(p,id):undefined;
+export const equipped=(p:Player,id:number) => trainee(p,id)?.gear??0;
+export function wear(p:Player,id:number,gear:number) {
+  const unit=trainee(p,id);
+  if (!unit || !Number.isInteger(gear) || gear<0 || gear>level(unit)) return false;
+  unit.gear=gear;
+  return true;
+}
 // The home star is independent of the support card earning trips and of Rex's gear.
 // -1 always means Rex in his currently equipped form. Card zero is a real choice.
 export function setHero(p: Player, id: number) {
@@ -141,13 +153,21 @@ function closeMission(p: Player, m: Mission, day: string): Report {
   const first=!p.days.includes(day);
   const ticket=first && p.days.length<18, core=first && p.days.length<6;
   m.slot=nextSlot(p,day);
-  const report={id:m.id, day, step:m.step, slot:m.slot, results:m.results, ally:p.ally, first, ticket, core};
+  const report:Report={id:m.id, day, step:m.step, slot:m.slot, results:m.results, ally:p.ally, first, ticket, core};
   updateReviews(p,m);
   if (ticket) p.queue.push({day,problem:memory(m.results)});
   if (first) {
     p.days.push(day);
     const ally=getCard(p);
     if (ally) ally.trips++;
+    // A shared hero/support gets a single daily core. Training never spends Rex's cores.
+    for (const id of new Set([p.hero,p.ally])) {
+      const card=getCard(p,id);
+      if (card && card.power<6) {
+        card.power++;
+        (report.trained??=[]).push(id);
+      }
+    }
   }
   p.reports.unshift(report);
   p.reports.length=Math.min(p.reports.length,30);
@@ -181,11 +201,11 @@ export function draw(p: Player, random: Random = Math.random) {
   if (!p.queue.length || p.cards.length>=18) return;
   const region=Math.floor(p.cards.length/6)*6;
   const open=[0,1,2,3,4,5].map(i=>i+region).filter(i=>!getCard(p,i));
-  const card: Card={id:pick(open,random), trips:0, checked:false, ...p.queue.shift()!};
+  const card: Card={id:pick(open,random), ...p.queue.shift()!,trips:0, checked:false, power:0, used:0, gear:0};
   p.cards.push(card);
   return card;
 }
-export function charge(p: Player) {
+export function charge(p: Player|Card) {
   if (cores(p)===0) return [];
   const old=level(p);
   p.used+=cores(p);

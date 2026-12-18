@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 const base='https://example.test/dino-gear/';
 const mime={mp4:'video/mp4',mp3:'audio/mpeg',html:'text/html',css:'text/css',js:'text/javascript'};
 
-function worker(fail=false,existing=new Map()){
-  const fetched=[],copied=[];
+function worker(fail=false,existing=new Map(),network=true){
+  const fetched=[],copied=[],progress=[];
   const oldName='dino-gear-/dino-gear/-old';
   const previous={
     async match(url){if (existing.has(url)) return new Response(existing.get(url));}
@@ -43,7 +43,13 @@ function worker(fail=false,existing=new Map()){
   const activated=[];
   const self={crypto:webcrypto,skipWaiting:async()=>activated.push(cacheData.size),registration:{scope:base},clients:{claim:async()=>{}},addEventListener:(k,cb)=>{handlers[k]=cb;}};
   vm.runInNewContext(readFileSync('docs/sw.js','utf8'),{
-    self,caches,URL,Request,Response,fetch:()=>{throw Error('offline');}
+    self,caches,URL,Request,Response,fetch:async req=>{
+      if (!network) throw Error('offline');
+      assert.ok(req.url.startsWith(base));
+      const file=req.url.slice(base.length);
+      fetched.push(file);
+      return new Response(readFileSync('docs/'+file),{headers:{'Content-Type':'video/mp4'}});
+    }
   });
   const run=async(type,url,headers)=>{
     let result;
@@ -51,16 +57,27 @@ function worker(fail=false,existing=new Map()){
     handlers[type]({waitUntil:set,respondWith:set,request:url?new Request(url,{headers}):undefined});
     return result;
   };
-  return {cacheData,store,run,activated,fetched,copied};
+  const message=async(data)=>{
+    let task;
+    handlers.message({data,source:{postMessage:value=>progress.push(value)},waitUntil:p=>{task=p;}});
+    await task;
+  };
+  return {cacheData,store,run,activated,fetched,copied,message,progress};
 }
 
-test('installation contains every asset and never removes a different app',async()=>{
-  const {run,store,cacheData,activated}=worker();
+test('installation contains the playable game, full offline download includes every suit, and neither affects another app',async()=>{
+  const {run,store,cacheData,activated,message,progress}=worker();
   await run('install');await run('activate');
   assert.deepEqual(activated,[cacheData.size]);
   assert.ok(store.has('other-app-v2'));
   assert.equal(store.size,2);
   assert.ok(!store.has('dino-gear-/dino-gear/-old'));
+  assert.ok(cacheData.has(base+'media/buddy17-gold.webp'));
+  assert.ok(cacheData.has(base+'media/buddy17-gold-card.mp4'));
+  assert.ok(!cacheData.has(base+'media/buddy17-gold-idle.mp4'));
+  await message({kind:'save-suits'});
+  assert.equal(progress.at(-1).count,108);
+  assert.equal(progress.at(-1).total,108);
   for (const dir of ['media','js']) {
     for(const name of readdirSync('docs/'+dir)) assert.ok(cacheData.has(base+dir+'/'+name),name);
   }
@@ -103,4 +120,29 @@ test('video seeks and partial requests work from offline cache',async()=>{
     assert.deepEqual(Buffer.from(await r.arrayBuffer()),src.subarray(start,end+1));
   }
   assert.equal((await fetchPart('99999999-')).status,416);
+});
+
+test('multiple range probes share one full-size outfit movie and a primed suit is reusable',async()=>{
+  const {run,cacheData,message,fetched}=worker();
+  await run('install');
+  const path='media/buddy0-silver-idle.mp4';
+  const parts=await Promise.all(['0-1','64-91'].map(r=>run('fetch',base+path,{Range:'bytes='+r})));
+  assert.equal(fetched.filter(f=>f===path).length,1);
+  assert.equal(parts[0].status,206);
+  assert.deepEqual(Buffer.from(await parts[1].arrayBuffer()),readFileSync('docs/'+path).subarray(64,92));
+  await message({kind:'prime-suit',stem:'buddy0-silver'});
+  assert.ok(cacheData.has(base+'media/buddy0-silver-equip.mp4'));
+  assert.ok(cacheData.has(base+'media/buddy0-silver-roar.mp4'));
+  assert.equal(fetched.filter(f=>f===path).length,1);
+  const count=cacheData.size;
+  await message({kind:'prime-suit',stem:'../elsewhere'});
+  assert.equal(cacheData.size,count);
+  const update=worker(false,cacheData,false);
+  await update.run('install');
+  assert.deepEqual(update.cacheData.get(base+path),cacheData.get(base+path));
+  assert.equal((await update.run('fetch',base+path)).status,200);
+  assert.equal((await update.run('fetch',base+'media/buddy0-gold-equip.mp4')).status,503);
+  assert.equal((await update.run('fetch',base+'media/buddy0-gold.webp')).status,200);
+  await update.message({kind:'save-suits'});
+  assert.equal(update.progress.at(-1).count,-1);
 });

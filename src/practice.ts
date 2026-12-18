@@ -1,6 +1,6 @@
 import {answer,equation,expression,range,reading,type Problem} from './math.js';
 import {guide,type Cell,type Guide} from './hints.js';
-import type {Exercise,Player} from './session.js';
+import {equipped,type Exercise,type Player} from './session.js';
 import {button as b,disabled,face,sparkles,svg} from './ui.js';
 
 export type Lesson = {
@@ -88,7 +88,7 @@ export function practiceView(p:Player,l:Lesson) {
   const {ex,index,practice,modelStep}=l;
   const model=ex.outcome==='model', playing=modelStep!==null;
   const done=!!ex.outcome && !playing, showing=(ex.hint && !done)||model;
-  const buddy=face(l.id,p.gear);
+  const buddy=face(l.id,p.gear,equipped(p,l.id));
   const g=guide(ex.problem,modelStep??(model?999:ex.move));
   const topLeft=practice?b('galleryBack',svg('back')+'カード','quiet'):b('pause',svg('pause')+'やすむ','quiet');
   const meter=practice?'カードの １もん':

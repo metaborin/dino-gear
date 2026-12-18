@@ -3,6 +3,11 @@ const base = self.registration.scope;
 const prefix = 'dino-gear-' + new URL(base).pathname + '-';
 const cacheName = prefix + BUILD;
 const paths = new Set(FILES.map(path => new URL(path,base).href));
+// Posters and lightweight card loops ship with the game. Full-size movies
+// for 36 additional outfits are loaded on demand or via the family settings.
+const expanded=new Set(FILES.filter(f=>/^media\/buddy\d+-(silver|gold)-(idle|equip|roar)\.mp4$/.test(f)));
+const movies=new Set([...expanded].map(f=>new URL(f,base).href));
+const loading=new Map();
 // Copy only byte-identical local media from the previous version. Never
 // trust a filename alone, and never delete the previous cache on failure.
 async function reuse(file,previous,cache) {
@@ -24,11 +29,11 @@ self.addEventListener('install', event => {
     try {
       const last=(await caches.keys()).filter(k=>k.startsWith(prefix) && k!==cacheName).pop();
       const previous=last?await caches.open(last):null;
-      // Complete the whole version before it can be used offline.
+      // Complete the playable version and preserve previously saved outfit videos.
       for (let n=0; n<FILES.length; n+=6) {
         const batch=FILES.slice(n,n+6);
         const copied=await Promise.all(batch.map(file=>reuse(file,previous,cache)));
-        const fresh=batch.filter((_,i)=>!copied[i]);
+        const fresh=batch.filter((file,i)=>!copied[i]&&!expanded.has(file));
         if (fresh.length) await cache.addAll(fresh.map(file=>new Request(new URL(file,base),{cache:'reload'})));
       }
       // Activate a completed update even if an old home tab is still open.
@@ -48,9 +53,57 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Browsers often begin with a 2-byte Range probe. Fetch a full movie once,
+// share concurrent requests, then return only the requested slice.
+async function movie(cache,url) {
+  if (!loading.has(url)) {
+    const task=(async()=>{
+      const available=await cache.match(url);
+      if (available) return available;
+      const response=await fetch(new Request(url,{cache:'reload'}));
+      if (response.status!==200) throw Error('movie unavailable');
+      try { await cache.put(url,response.clone()); }
+      catch { /* Limited device storage still permits streaming. */ }
+      return response;
+    })();
+    loading.set(url,task);
+    task.then(()=>loading.delete(url),()=>loading.delete(url));
+  }
+  return (await loading.get(url)).clone();
+}
+async function prime(files,client) {
+  const cache=await caches.open(cacheName);
+  const notify=n=>client?.postMessage({kind:'suit-cache',count:n,total:files.length});
+  let count=0;
+  try {
+    for (let i=0;i<files.length;i+=3) {
+      await Promise.all(files.slice(i,i+3).map(async file=>{
+        const url=new URL(file,base).href;
+        await movie(cache,url);
+        if (client && !(await cache.match(url))) throw Error('no space');
+        count++;
+      }));
+      notify(count);
+    }
+  } catch { notify(-1); }
+}
+self.addEventListener('message',event=>{
+  if (event.data?.kind==='save-suits') {
+    event.waitUntil(prime([...expanded],event.source));
+  } else if (event.data?.kind==='prime-suit' && typeof event.data.stem==='string') {
+    const list=['equip','idle','roar'].map(k=>'media/'+event.data.stem+'-'+k+'.mp4');
+    if (list.every(file=>expanded.has(file))) event.waitUntil(prime(list));
+  }
+});
+
 // Reply with byte ranges for iOS and other browsers that probe cached audio/video.
 async function fromCache(request,url) {
-  const cached=await (await caches.open(cacheName)).match(url);
+  const cache=await caches.open(cacheName);
+  let cached=await cache.match(url);
+  if (!cached && movies.has(url)) {
+    try { cached=await movie(cache,url); }
+    catch { return new Response(null,{status:503}); }
+  }
   if (!cached) return fetch(request);
   const range=request.headers.get('range');
   if (!range) return cached;

@@ -51,18 +51,19 @@ export function pauseLoops() { for (const video of loops())
     video.pause(); }
 export function resumeLoops() { for (const video of loops())
     play(video); }
-export function showFilm(kind, gear, s, then, preview = false) {
+export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
     if (playing())
         return;
     const pod = kind === 'pod', rescue = kind === 'rescue';
     const buddy = kind === 'buddy', cries = buddy || kind === 'roar';
-    const { name, file, cry } = buddy ? actor(0, gear) : actor(gear);
+    const fitting = kind === 'equip' && tier > 0;
+    const { name, file, cry } = buddy || fitting ? actor(0, gear, tier) : actor(gear);
     silence();
     if (cries && s.sound && s.volume)
         void prepareCall(buddy ? gear : -1);
     if (!(motion(s) || preview) || !dialog.showModal) {
         if (cries)
-            fx(kind, s, gear);
+            fx(kind, s, gear, tier);
         then();
         return;
     }
@@ -74,10 +75,10 @@ export function showFilm(kind, gear, s, then, preview = false) {
     video.playsInline = true;
     video.disablePictureInPicture = true;
     const stillName = pod ? 'pod' : rescue ? 'zone' + gear : file;
-    video.poster = './media/' + stillName + '.webp';
+    video.poster = './media/' + (fitting ? actor(0, gear, tier - 1).file : stillName) + '.webp';
     const src = pod || rescue ? stillName : file + '-' + (buddy ? 'roar' : kind);
     video.src = './media/' + src + '.mp4';
-    dialog.className = kind;
+    dialog.className = kind + (fitting ? ' buddy' : '');
     panel.replaceChildren(video);
     caption.innerHTML = rescue ? zones[gear] : pod ? 'カプセル オープン！' : cries ? name + ' <span>' + cry + '</span>' : name + '<span>に しんか！</span>';
     skip.innerHTML = 'とばす' + svg('next');
@@ -86,7 +87,7 @@ export function showFilm(kind, gear, s, then, preview = false) {
         if (started || !active)
             return;
         started = true;
-        fx(rescue ? 'arrive' : kind, s, gear);
+        fx(rescue ? 'arrive' : kind, s, gear, tier);
     };
     const timeout = window.setTimeout(() => finish(), 7000);
     let fallback = 0;
@@ -112,7 +113,7 @@ export function showFilm(kind, gear, s, then, preview = false) {
         if (!active || fallback)
             return;
         playSound();
-        panel.innerHTML = `<img src="${video.poster}" alt="">`;
+        panel.innerHTML = `<img src="./media/${stillName}.webp" alt="">`;
         fallback = window.setTimeout(() => finish(), pod ? 1900 : 2430);
     };
     video.onended = () => finish();

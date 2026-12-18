@@ -26,9 +26,14 @@ export const svg = (name) => `<svg class="icon" aria-hidden="true" viewBox="0 0 
 export const button = (go, label, cls = '', attrs = '') => `<button type="button" data-go="${go}" class="${cls}" ${attrs}>${label}</button>`;
 export const disabled = (value) => value ? 'disabled' : '';
 export const image = (name, alt = '', cls = '') => `<img src="./media/${name}.webp" alt="${alt}" draggable="false" class="${cls}">`;
-export const face = (id, gear = 0) => id < 0 ? image(forms[gear][4], forms[gear][0], 'portrait rex') : image('ally' + id, roster[id][0], 'portrait');
+export function face(id, gear = 0, tier = 0) {
+    if (id < 0)
+        return image(forms[gear][4], forms[gear][0], 'portrait rex');
+    const look = actor(gear, id, tier);
+    return tier ? image(look.file, look.name, 'portrait fitted') : image('ally' + id, roster[id][0], 'portrait');
+}
 export const claw = '<span class="claw" aria-hidden="true"><i></i><i></i><i></i></span>';
-export const meter = (n, length = 6) => `<span class="meter" role="img" aria-label="${length}このうち ${n}こ">${range(length).map(i => `<i class="${n > i ? 'on' : ''}"></i>`).join('')}</span>`;
+export const meter = (n, length = 6, pending = 0) => `<span class="meter" role="img" aria-label="${length}このうち ${n}こ${pending ? '　もっている コア ' + pending + 'こ' : ''}">${range(length).map(i => `<i class="${n > i ? 'on' : n + pending > i ? 'banked' : ''}"></i>`).join('')}</span>`;
 export const statusBar = (title, data = '', back = 'home', backLabel = 'きちへ') => `<header class="statusbar">${button(back, svg('back') + backLabel, 'quiet')}<h1>${title}</h1><strong>${data}</strong></header>`;
 export const logo = `<h1 class="brand">
   <span class="sr">ダイノギア</span>
@@ -63,18 +68,20 @@ export const logo = `<h1 class="brand">
 function loop(file, still, alt, css) {
     return `<video class="${css} idle" ${alt ? 'aria-label="' + alt + '"' : 'aria-hidden="true"'} poster="./media/${still}.webp" autoplay loop muted playsinline preload="auto" disablepictureinpicture src="./media/${file}.mp4"></video>`;
 }
-export function reel(gear, animated, id = -1) {
-    const { name, file } = actor(gear, id);
+export function reel(gear, animated, id = -1, tier = 0) {
+    const { name, file } = actor(gear, id, tier);
     const css = 'backdrop' + (id >= 0 ? ' buddy-view' : '');
     return animated ? loop(file + '-idle', file, name, css) : image(file, name, css);
 }
 // Only the large profile needs the full-resolution loop. The grid and support badge
 // use small, square videos to keep simultaneous decoders light on tablets.
-export function portrait(id, animated, large = false, css = '') {
-    const still = 'ally' + id;
+export function portrait(id, animated, large = false, css = '', tier = 0) {
+    const file = actor(0, id, tier).file;
+    const still = tier ? file : 'ally' + id;
+    const style = css + (tier ? ' fitted' : '');
     if (!animated)
-        return image(still, '', css);
-    return loop('buddy' + id + (large ? '-idle' : '-card'), large ? 'buddy' + id : still, '', css + (large ? ' full-view' : ''));
+        return image(still, '', style);
+    return loop(file + (large ? '-idle' : '-card'), large ? file : still, '', style + (large ? ' full-view' : ''));
 }
 export function sparkles(n = 24) {
     return `<div class="sparks" aria-hidden="true">${range(n).map(i => `<i style="--angle:${i * 360 / n}deg;--delay:${i % 4 * .04}s;--travel:${80 + (i * 29) % 114}px"></i>`).join('')}</div>`;

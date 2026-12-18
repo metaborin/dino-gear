@@ -15,9 +15,18 @@ export function nextSlot(player, today) {
     const index = player.days.indexOf(today);
     return (index >= 0 ? index : player.days.length) % 18;
 }
-export const level = (p) => Math.floor(p.used / 3);
-export const cores = (p) => Math.min(p.days.length, 6) - p.used;
+export const level = (unit) => Math.floor(unit.used / 3);
+export const cores = (unit) => ('days' in unit ? Math.min(unit.days.length, 6) : unit.power) - unit.used;
 export const getCard = (p, id = p.ally) => p.cards.find(c => c.id === id);
+export const trainee = (p, id) => id === -1 ? p : Number.isInteger(id) ? getCard(p, id) : undefined;
+export const equipped = (p, id) => trainee(p, id)?.gear ?? 0;
+export function wear(p, id, gear) {
+    const unit = trainee(p, id);
+    if (!unit || !Number.isInteger(gear) || gear < 0 || gear > level(unit))
+        return false;
+    unit.gear = gear;
+    return true;
+}
 // The home star is independent of the support card earning trips and of Rex's gear.
 // -1 always means Rex in his currently equipped form. Card zero is a real choice.
 export function setHero(p, id) {
@@ -132,6 +141,14 @@ function closeMission(p, m, day) {
         const ally = getCard(p);
         if (ally)
             ally.trips++;
+        // A shared hero/support gets a single daily core. Training never spends Rex's cores.
+        for (const id of new Set([p.hero, p.ally])) {
+            const card = getCard(p, id);
+            if (card && card.power < 6) {
+                card.power++;
+                (report.trained ??= []).push(id);
+            }
+        }
     }
     p.reports.unshift(report);
     p.reports.length = Math.min(p.reports.length, 30);
@@ -167,7 +184,7 @@ export function draw(p, random = Math.random) {
         return;
     const region = Math.floor(p.cards.length / 6) * 6;
     const open = [0, 1, 2, 3, 4, 5].map(i => i + region).filter(i => !getCard(p, i));
-    const card = { id: pick(open, random), trips: 0, checked: false, ...p.queue.shift() };
+    const card = { id: pick(open, random), ...p.queue.shift(), trips: 0, checked: false, power: 0, used: 0, gear: 0 };
     p.cards.push(card);
     return card;
 }

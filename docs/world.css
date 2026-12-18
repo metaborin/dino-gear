@@ -601,3 +601,118 @@ blockquote{color:#fff2b1;font-size:max(20px,2.02cqw);margin:1.3em 0}
  .profile .actions .main-action{font-size:max(16px,2.26cqw)}
  .strip .swap-hero{min-height:39px;font-size:14px}
 }
+
+/* Individual rescue suits */
+.fitted,.art .fitted,.choice .fitted,.dock-item .fitted{object-fit:cover;object-position:94% 32%}
+.art .fitted.full-view{object-position:right center}
+.mini .portrait{width:100%;height:auto;aspect-ratio:1;border-radius:inherit}
+.idline .suit-rank.grade1{background:linear-gradient(135deg,#f6feff,#89cbf5);color:#102640}
+.idline .suit-rank.grade2{background:linear-gradient(135deg,#fff69f,#ffb52a);color:#472105}
+.meter .banked{background:repeating-linear-gradient(-35deg,#ffde6a 0,#ffde6a 3px,#805a24 3px,#805a24 6px);
+ box-shadow:0 0 6px #ffc6446b;outline:1px solid #fec34394;outline-offset:-1px}
+.deck .art .tall{object-position:50% 0}
+.deck .art img.fitted.tall{object-position:right top}
+.grade2 .location,.grade2 .claw,.rank2 .hero-text small{color:#ffdc72}
+.hero.evolution.suit .homecopy{padding-left:3.7%}
+.evolution.suit h2{font-size:clamp(24px,3.22cqw,42px)}
+.evolution.suit p{font-size:clamp(15px,1.64cqw,22px)}
+.evolution .scene:after{background:linear-gradient(90deg,#02172be8,#00173082 41%,transparent 63%),linear-gradient(0deg,#03152c8c,transparent 26%)}
+.evolution .replay{border:1px solid #8bc7de91}
+.choice.grade2.selected{border-color:#ffd36f;background:linear-gradient(120deg,#58330a,#3c2a12);
+ box-shadow:inset 0 0 0 1px #ffbd49;color:#ffedb8}
+.choice.grade2.selected small{color:#ffe5ab}
+.choice.grade1.selected{background:linear-gradient(120deg,#265073,#1d384d)}
+.rank2 .meter .on,.grade2 .meter .on{background:#ffcf56;box-shadow:0 0 9px #ff8b1d85}
+.training-list h2{margin-bottom:.3em}
+.training-list p{text-align:center;color:#98ebff;font-size:clamp(14px,1.7cqw,21px);margin-bottom:1.22em}
+.training-list .hero-text small{color:#add7f3;white-space:nowrap;font-size:clamp(12px,1.19cqw,15px)}
+.trainee .meter{width:85%;gap:4%;margin:.42em .14em .34em}
+.trainee .meter i{height:6px}
+.trainee.available{border-color:#ffcf51}
+.trainee.available .hero-text small{color:#ffda6f}
+.trainee:not([aria-pressed=true])>.icon{width:.74em}
+.trainee .portrait{width:clamp(58px,6.34cqw,80px);height:clamp(61px,6.52cqw,86px)}
+.profile .recruitment{display:grid;grid-template-columns:minmax(0,1.29fr) minmax(0,1fr);gap:15px 11px}
+.profile .recruitment .main-action{grid-column:1/-1}
+.profile .recruitment button{width:100%;min-width:0;text-wrap:nowrap}
+.train-card{font-size:clamp(16px,1.74cqw,23px);border:1px solid #6595b1;box-shadow:0 3px #031322;
+ background:linear-gradient(#28506e,#103349);border-radius:11px;color:#e4fbff;min-height:max(56px,5cqw)}
+.train-card .icon{color:var(--blue)}
+.train-card.available{border-color:#ffc448}
+.train-card.available .icon{color:#ffcf4e}
+.practice-again{width:min(100%,540px);color:#c6edff;font-size:clamp(16px,1.73cqw,21px);
+ border-radius:10px;margin-top:.62em;background:#081d30}
+.pilot.long-name{font-size:clamp(14px,1.35cqw,17px)}
+@container(max-width:1040px){
+ .crew-list:has(.trainee){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .trainee .hero-text small{font-size:13px}
+ .train-nav{gap:5px}
+}
+@container(max-width:716px){
+ .crew-list:has(.trainee){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .profile .actions.recruitment{gap:12px 8px}
+ .profile .actions.recruitment button{font-size:max(15px,3.76cqw)}
+ .profile .actions.recruitment button.main-action{font-size:max(17px,4.14cqw)}
+ .train-nav .swap-hero{font-size:max(13px,3.16cqw);padding-inline:.55em}
+ .training-list .trainee .hero-text small{font-size:max(11px,2.78cqw)}
+ .training-list .trainee .portrait{width:clamp(45px,12.5cqw,73px);height:clamp(56px,14.7cqw,79px)}
+}
+@container(max-width:454px){
+ .hero-choice.trainee{gap:1.36cqw}
+ .trainee .hero-text small{letter-spacing:-.03em}
+ .trainee .hero-text small svg{display:none}
+ .trainee .meter{margin:.42em .08em .32em}
+ .trainee .meter i{height:4px}
+ .hero-choice.trainee .hero-text b{font-size:clamp(13px,3.72cqw,16px)}
+ .training-list p{font-size:max(12px,3.36cqw)}
+}
+@container(max-width:359px){
+ .training-list .crew-list{grid-template-columns:1fr}
+ .training-list .trainee .hero-text small{font-size:13px}
+ .training-list .trainee .hero-text{flex:1;display:grid;grid-template-columns:auto 1fr;align-items:center;padding-inline:4px}
+ .training-list .trainee .hero-text small{grid-column:1/-1}
+ .training-list .trainee .meter{margin-left:7px}
+}
+@media(max-width:559px),(max-width:900px) and (orientation:portrait){
+ .evolution .scene:after{background:linear-gradient(0deg,#0b2033,transparent 30%)}
+ .hero.evolution.suit .homecopy{padding-left:4%}
+ .evolution.suit h2{font-size:clamp(21px,6.34cqw,35px)}
+ .evolution.suit p{font-size:clamp(14px,4.06cqw,21px)}
+ .evolution .replay{inset:9px auto auto 9px;font-size:clamp(12px,3.68cqw,19px);min-height:43px}
+ .profile .actions.recruitment{max-width:min(100%,430px)}
+ .profile .recruitment button{min-height:48px}
+ .practice-again{max-width:430px}
+ .pilot.long-name{font-size:clamp(11px,3.22cqw,18px);gap:4px}
+}
+@media(min-width:560px) and (max-height:560px) and (orientation:landscape){
+ .evolution.suit h2{font-size:max(20px,3.35cqw)}
+ .evolution.suit p,.evolution .cores b{font-size:max(13px,1.76cqw)}
+ .evolution .replay{font-size:13px;min-height:41px}
+ .profile .actions.recruitment{gap:9px}
+ .profile .actions.recruitment button{font-size:max(14px,2.07cqw);padding-inline:4px;min-height:44px}
+ .profile .actions.recruitment button.main-action{font-size:17px}
+ .practice-again{min-height:40px;margin-top:7px;font-size:15px}
+ .profile .sidecopy{padding:1% 2%}
+ .profile .sidecopy h2{margin:.14em 0}
+ .profile .trips{margin-top:1cqw}
+ .profile .actions.recruitment{margin-top:1.52cqw}
+ .profile .meter{margin-bottom:0}
+ .suit-thumb img.fitted{transform:none}
+ .pilot.long-name{font-size:12px}
+}
+
+.suit-thumb{width:39%;flex:none;overflow:hidden;position:relative;display:block;align-self:stretch;
+ min-height:max(73px,8.65cqw);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.suit-thumb img.fitted{width:100%;height:100%;position:absolute;inset:0;object-position:94% 34%;mask-image:none}
+@media(max-width:559px),(max-width:900px) and (orientation:portrait){
+ .choice .suit-thumb{width:100%;height:19cqw;min-height:0;mask-image:none}
+ .suit-thumb img.fitted{object-position:92% 28%;transform:scale(1.24);transform-origin:92% 30%}
+}
+@media(min-width:560px) and (max-height:560px) and (orientation:landscape){
+ .suit-thumb{min-height:clamp(61px,18svh,89px)}
+}
+@container(max-width:359px){
+ .profile .trips{font-size:clamp(12px,4.37cqw,15px)}
+ .card:not(.display-card) .idline{font-size:max(13px,3.84cqw)}
+ .deck .idline small{letter-spacing:-.045em}
+}

@@ -305,3 +305,17 @@
  .family .preview-buddy{grid-template-columns:1fr;gap:10px}
  .preview-buddy select{font-size:16px}
 }
+
+.family .settings.preview-buddy{max-width:700px;grid-template-columns:1.4fr 1fr}
+.preview-buttons{display:flex;gap:12px;grid-column:1/-1}
+.preview-buttons button{flex:1}
+.preview-buttons button:disabled{background:#edf2f7;box-shadow:none;border-color:#b6c8d6;color:#607583}
+@container(max-width:540px){
+ .family .settings.preview-buddy{grid-template-columns:1fr}
+ .preview-buttons{gap:8px}
+ .preview-buttons .secondary{font-size:15px;padding-inline:5px}
+}
+
+.offline-extras{padding:1px 16px 12px;background:#eef6fc;border-radius:12px;margin:16px 0}
+.offline-extras .secondary{font-size:clamp(14px,3.8cqw,18px);min-height:47px;white-space:normal}
+#suit-status{font-weight:bold;color:#155276;font-size:.93em}

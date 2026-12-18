@@ -38,6 +38,17 @@ export function parse(raw) {
         const ids = new Set(p.cards.map(c => c.id));
         if (ids.size !== p.cards.length || (p.ally !== -1 && !ids.has(p.ally)))
             return;
+        // Older cards already earned a day for each support trip. Those days
+        // can now be spent once, even when the companion was acquired long ago.
+        for (const card of p.cards) {
+            const earned = Math.min(6, card.trips);
+            if (!int(card.power, 6, earned))
+                card.power = earned;
+            if (!int(card.used, card.power))
+                card.used = 0;
+            if (!int(card.gear, level(card)))
+                card.gear = level(card);
+        }
         // Existing v1 saves predate the home picker. Only repair this optional preference.
         if (!ids.has(p.hero))
             p.hero = -1;
@@ -46,6 +57,11 @@ export function parse(raw) {
         if (!p.reports.every(r => day(r.day) && int(r.id) && validStep(r.step) && int(r.slot, 17) &&
             int(r.ally, 17, -1) && r.results.length === 5 && r.results.every(result)))
             return;
+        for (const r of p.reports) {
+            if (r.trained && (!Array.isArray(r.trained) || !r.first || r.trained.length > 2 ||
+                new Set(r.trained).size !== r.trained.length || !r.trained.every(id => ids.has(id))))
+                delete r.trained;
+        }
         if (!p.reviews.every(r => int(r.age) && validProblem(r.problem) &&
             (r.priority === 'help' || r.priority === 'model')))
             return;

@@ -1,9 +1,10 @@
 import { actor, roster } from './islands.js';
 import { reading } from './math.js';
-import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay, reviewCard, setHero, start, submit, typeNumber } from './session.js';
+import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay, equipped, reviewCard, setHero, start, submit, trainee, typeNumber, wear } from './session.js';
+import { cacheButton, primeSuit, saveSuits, workers } from './filmCache.js';
 import { Notebook, key } from './storage.js';
 import { guide } from './hints.js';
-import { detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch } from './base.js';
+import { detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team } from './base.js';
 import { practiceView, lessonVoice, message } from './practice.js';
 import { confirmReset, parents } from './parents.js';
 import { fx, readAloud, silence, stopSpeech, unlock } from './sound.js';
@@ -15,7 +16,7 @@ const live = document.querySelector('#announce');
 const book = new Notebook();
 let p = book.state;
 let screen = 'home', selected = 0, region = 0, gear = 0;
-let fromBook = false, previewId = Math.max(0, p.hero);
+let fromBook = false, previewId = Math.max(0, p.hero), previewTier = 0, trainingId = -1;
 let trial;
 let spoken = false;
 let modelStep = null;
@@ -86,7 +87,10 @@ function render(focusAction = '', placed = false) {
             view = rest(p, moving);
             break;
         case 'growth':
-            view = growth(p, gear, moving, placed);
+            view = growth(p, gear, moving, placed, trainingId);
+            break;
+        case 'team':
+            view = team(p, trainingId);
             break;
         case 'hangar':
             view = hangar(p);
@@ -102,7 +106,7 @@ function render(focusAction = '', placed = false) {
             view = detail(p, selected, screen === 'new', moving);
             break;
         case 'parent':
-            view = parents(p, cache, previewId);
+            view = parents(p, cache, previewId, previewTier);
             break;
         case 'confirm':
             view = confirmReset();
@@ -134,6 +138,12 @@ function render(focusAction = '', placed = false) {
         }
     }
     startLoops();
+    if (screen === 'parent')
+        cacheButton();
+    if (screen === 'growth' && moving)
+        primeSuit(p, trainingId);
+    if (screen === 'result' || screen === 'home')
+        primeTeam();
     if (focusAction) {
         const el = stage.querySelector(`[data-go="${focusAction}"]:enabled`);
         (el || stage).focus({ preventScroll: true });
@@ -179,7 +189,7 @@ function celebrate(id, then) {
     if (id < 0)
         showFilm('roar', p.gear, p.settings, then);
     else if (getCard(p, id))
-        showFilm('buddy', id, p.settings, then);
+        showFilm('buddy', id, p.settings, then, false, equipped(p, id));
 }
 function solve(action, keyboard) {
     const l = lesson(), ex = l.ex;
@@ -306,7 +316,7 @@ function playEvolution(queue) {
         return;
     }
     const i = queue.shift();
-    showFilm('equip', i, p.settings, () => playEvolution(queue));
+    showFilm('equip', trainingId < 0 ? i : trainingId, p.settings, () => playEvolution(queue), false, trainingId < 0 ? 0 : i);
 }
 function handle(action, keyboard = false) {
     if (playing() || !fresh())
@@ -342,7 +352,7 @@ function handle(action, keyboard = false) {
         case 'again': {
             const id = cmd === 'hear' ? selected : p.hero;
             celebrate(id, () => {
-                const { name, cry } = actor(p.gear, id);
+                const { name, cry } = actor(p.gear, id, equipped(p, id));
                 if (!motion(p.settings))
                     showToast(name + '　' + cry);
                 moveLock();
@@ -359,7 +369,7 @@ function handle(action, keyboard = false) {
                 return;
             fx('lift', p.settings);
             go('home');
-            live.textContent = actor(p.gear, id).name + 'が しゅやくに なったよ！';
+            live.textContent = actor(p.gear, id, equipped(p, id)).name + 'が しゅやくに なったよ！';
             moveLock();
             break;
         }
@@ -375,19 +385,33 @@ function handle(action, keyboard = false) {
             go('lesson');
             break;
         }
-        case 'growth':
-            gear = p.gear;
+        case 'team':
+            go('team');
+            break;
+        case 'growthBack':
             go('growth');
             break;
+        case 'growth': {
+            const id = arg === undefined ? p.hero : arg === 'rex' ? -1 : Number(arg);
+            if (!trainee(p, id))
+                return;
+            trainingId = id;
+            gear = equipped(p, id);
+            go('growth');
+            break;
+        }
         case 'form':
+            if (screen !== 'growth' || !['0', '1', '2'].includes(arg))
+                return;
             gear = Number(arg);
             render(keyboard ? action : '');
             break;
         case 'charge': {
-            if (!cores(p))
+            const unit = trainee(p, trainingId);
+            if (screen !== 'growth' || !unit || !cores(unit))
                 return;
-            const films = charge(p);
-            gear = p.gear;
+            const films = charge(unit);
+            gear = unit.gear;
             if (!save())
                 return;
             if (!films.length || !motion(p.settings))
@@ -395,14 +419,18 @@ function handle(action, keyboard = false) {
             playEvolution(films);
             break;
         }
-        case 'wear':
-            if (gear > level(p))
+        case 'replayEquip': {
+            const unit = trainee(p, trainingId);
+            if (screen !== 'growth' || !unit || !gear || gear > level(unit))
                 return;
-            p.gear = gear;
-            if (save()) {
-                fx('charge', p.settings);
-                go('home');
-            }
+            showFilm('equip', trainingId < 0 ? gear : trainingId, p.settings, () => moveLock(0), false, trainingId < 0 ? 0 : gear);
+            break;
+        }
+        case 'wear':
+            if (screen !== 'growth' || !wear(p, trainingId, gear) || !save())
+                return;
+            fx('charge', p.settings);
+            go(p.hero === trainingId ? 'home' : 'growth');
             break;
         case 'hangar':
             go('hangar');
@@ -457,9 +485,14 @@ function handle(action, keyboard = false) {
         case 'jump':
             document.getElementById(arg)?.scrollIntoView({ behavior: motion(p.settings) ? 'smooth' : 'auto' });
             break;
-        case 'audition':
+        case 'saveSuits':
             if (screen === 'parent')
-                showFilm('buddy', previewId, p.settings, () => moveLock(0), true);
+                saveSuits();
+            break;
+        case 'audition':
+        case 'trySuit':
+            if (screen === 'parent' && (cmd === 'audition' || previewTier > 0))
+                showFilm(cmd === 'audition' ? 'buddy' : 'equip', previewId, p.settings, () => moveLock(0), true, previewTier);
             break;
         case 'preview':
             // Previews never spend a ticket or change the current gear.
@@ -470,7 +503,8 @@ function handle(action, keyboard = false) {
                 return;
             book.reset();
             p = book.state;
-            previewId = 0;
+            previewId = previewTier = 0;
+            trainingId = -1;
             silence();
             go('home');
             showToast(book.status === 'saved' ? '記録を消しました。' : 'この画面の記録だけを消しました。');
@@ -511,7 +545,7 @@ document.addEventListener('keydown', e => {
         return;
     const focused = e.target.closest('button');
     if (e.key === 'Escape') {
-        const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : screen === 'confirm' ? 'parent' : screen === 'card' || (screen === 'heroes' && fromBook) ? 'gallery' : 'home';
+        const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : screen === 'confirm' ? 'parent' : screen === 'team' ? 'growthBack' : screen === 'card' || (screen === 'heroes' && fromBook) ? 'gallery' : 'home';
         if (screen !== 'home')
             dispatch(back, true);
         return;
@@ -549,6 +583,12 @@ stage.addEventListener('change', e => {
         case 'buddy':
             if (roster[value])
                 previewId = value;
+            return;
+        case 'suit':
+            if ([0, 1, 2].includes(value)) {
+                previewTier = value;
+                stage.querySelector('[data-go="trySuit"]').disabled = !value;
+            }
             return;
         case 'limit':
             s.limit = value;
@@ -613,18 +653,30 @@ function offlineStatus(message) {
     if (el)
         el.textContent = cache;
 }
+function primeTeam() {
+    if (motion(p.settings)) {
+        primeSuit(p, p.hero);
+        primeSuit(p, p.ally);
+    }
+}
 function register() {
-    if (!('serviceWorker' in navigator)) {
+    if (!workers) {
         offlineStatus('この環境ではオフラインの準備ができません。通信できる状態でお使いください。');
         return;
     }
+    workers.addEventListener('controllerchange', primeTeam);
+    window.addEventListener('online', primeTeam);
+    const ready = workers.ready;
     const failed = () => offlineStatus('オフラインの準備が完了していません。通信できる状態で開き直してください。');
-    void navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(reg => {
+    void workers.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(reg => {
         const worker = reg.installing;
         worker?.addEventListener('statechange', () => { if (worker.state === 'redundant' && !reg.active)
             failed(); });
-        return navigator.serviceWorker.ready;
-    }).then(() => offlineStatus('オフラインの準備ができました。このブラウザーでは通信がなくても遊べます。')).catch(failed);
+        return ready;
+    }).then(() => {
+        offlineStatus('オフラインの準備ができました。通信がなくても計算と育成ができます。');
+        primeTeam();
+    }).catch(failed);
 }
 if ('speechSynthesis' in window)
     window.speechSynthesis.getVoices();

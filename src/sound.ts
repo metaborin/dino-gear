@@ -95,7 +95,7 @@ export function silence() {
 }
 
 type Sound='tap'|'start'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
-export function fx(kind:Sound, settings:Settings, param=0) {
+export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
   if (!settings.sound || !ctx || !master || !settings.volume) return;
   master.gain.value=settings.volume/100;
   switch (kind) {
@@ -110,8 +110,12 @@ export function fx(kind:Sound, settings:Settings, param=0) {
       [392,523,659,784,1046,1318].forEach((h,i)=>note(h,h,.65,.12,.067*i));
       note(132,131,.92,.26,.28,'triangle'); break;
     case 'roar': cry(-1,1-.026*param);break;
-    case 'buddy': cry(param,1);break;
+    case 'buddy': cry(param,1-.025*tier);break;
     case 'equip':
+      if (tier) {
+        note(tier===1?622:740,1245,.62,.12,1.26);
+        note(tier===1?932:1109,1661,.49,.085,1.42);
+      }
       for (const time of [.51,.72,.90,1.1]) {
         note(1230,70,.27,.45,time-.033,'noise');
         note(340,72,.23,.28,time,'triangle');
