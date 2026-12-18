@@ -18,7 +18,7 @@ export function recordLinks(p, tab, study = studyOf(p), history = historyOf(p, s
     const link = (key, icon, label, number, note) => b('records-' + key, `<span>${svg(icon)}${label}</span><strong>${number}</strong><small>${note}</small>${svg('next')}`, 'record-link ' + key, `aria-label="${label}　${number}　${note}" ${tab ? 'aria-pressed="' + (tab === key) + '"' : ''}`);
     return `<nav class="record-links" aria-label="成績と復習">
     ${link('scores', 'chart', '単元ごとの正答率', rate(sum, 'correct', true), sum.total ? `ヒントなし ${rate(sum, 'solo', true)}` : 'まだ解答なし')}
-    ${link('daily', 'calendar', '期間別の記録', count || !entry?.partial ? `今日 ${count}問` : '今日 —', '正答率と学習量')}
+    ${link('daily', 'calendar', '期間別の記録', count || !entry?.partial ? `今日 ${count}問` : '今日 —', '推移と期間比較')}
     ${link('errors', 'replay', '間違えた問題', study.mistakes.length + '式', '復習待ち ' + open + '式')}
     ${link('trend', 'trend', '復習のグラフ', history.length + '回', '正答率の変化')}
   </nav>`;

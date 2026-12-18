@@ -5,10 +5,14 @@ import {sumScores,type Score,type Metric} from './study.js';
 
 export type DateRange={from:string;to:string};
 export type Span='week'|'month'|'quarter'|'custom';
+export type Measure=Metric|'total'|'active'|'average';
 export type Period=DateRange & {
+  compare:boolean; measure:Measure;
   span:Span; series:Metric|'both'; day:string; window:number;weekly:boolean;
 };
-export const initialPeriod=():Period=>({span:'week',from:'',to:'',day:'',series:'both',window:0,weekly:false});
+export const initialPeriod=():Period=>({
+  span:'week',from:'',to:'',day:'',series:'both',window:0,weekly:false,compare:false,measure:'correct'
+});
 // Even a 92-day quarter fits one screen. When paging longer ranges,
 // move by whole weeks so a seven-day group never breaks at a page boundary.
 export const chartDays=92;
@@ -31,17 +35,27 @@ export function rangeError(from:string,to:string,today=localDay()) {
   return '';
 }
 
-// A rolling month ends today and begins the day after the corresponding
-// date in the previous month. Clamp to the last day of shorter months.
+// Both monthly boundaries are anchored to the original end date. For
+// March 31, clamping to February 28 must not shift January 31 to the 28th.
+function afterMonthsBack(today:string,months:number) {
+  const end=new Date(epoch(today));
+  const day=end.getUTCDate();
+  end.setUTCMonth(end.getUTCMonth()+1-months,0);
+  end.setUTCDate(Math.min(day,end.getUTCDate())+1);
+  return iso(end.getTime());
+}
+function monthsIn(f:Period){return f.span==='quarter'?3:f.span==='month'?1:0;}
 export function bounds(f:Period,today=localDay()):DateRange {
   if(f.span==='custom'&&!rangeError(f.from,f.to,today))return {from:f.from,to:f.to};
-  if(f.span==='month'||f.span==='quarter'){
-    const [y,m,d]=today.split('-').map(Number);
-    const month=m-1-(f.span==='month'?1:3);
-    const end=new Date(Date.UTC(y,month+1,0)).getUTCDate();
-    return {from:iso(Date.UTC(y,month,Math.min(end,d)+1)),to:today};
-  }
-  return {from:shift(today,-6),to:today};
+  const months=monthsIn(f);
+  return {from:months?afterMonthsBack(today,months):shift(today,-6),to:today};
+}
+
+export function preceding(f:Period,today=localDay()):DateRange|undefined {
+  const period=bounds(f,today),months=monthsIn(f);
+  const from=months?afterMonthsBack(today,2*months):shift(period.from,-lengthOf(period));
+  if(!realDay(from)||from<'0001-01-01')return;
+  return {from,to:shift(period.from,-1)};
 }
 
 export type DayValue={day:string;score:Score;partial:boolean};
@@ -66,35 +80,47 @@ export function dayScore(d:DayRecord|undefined,step:number):Score {
   return s?{total:s.total,correct:s.correct,solo:s.solo}:{total:0,correct:0,solo:0};
 }
 
-// Weight topics and days by answered questions. For a long custom range,
-// keep the summary for the entire range while drawing one window at a time.
-export function periodStats(days:DayRecord[],f:Period,step=-1,today=localDay()) {
-  const period=bounds(f,today),size=lengthOf(period);
-  const pages=1+Math.ceil(Math.max(0,size-chartDays)/stride);
-  const page=Math.min(Math.max(0,f.window),pages-1);
-  const last=shift(period.to,-page*stride);
-  const first=page===pages-1?period.from:shift(last,1-stride);
+// One aggregation for the daily graph and period comparisons. Multiple
+// topics on the same date count as just one study day in the overall total.
+export function periodSummary(days:DayRecord[],period:DateRange) {
   const scores:Score[]=levels.map(()=>({total:0,correct:0,solo:0}));
-  const known=new Map<string,DayRecord>();
+  const activeByUnit=levels.map(()=>0);
   let active=0,partial=false,legacy=false;
   for(const d of days){
     if(d.day<period.from||d.day>period.to)continue;
-    known.set(d.day,d);
     if(d.legacy)legacy=true;
     if(d.partial)partial=true;
-    if(dayScore(d,step).total)active++;
+    if(d.units.some(u=>u.total))active++;
     for(const u of d.units){
       const row=scores[u.step];
+      if(u.total)activeByUnit[u.step]++;
       row.total+=u.total;row.correct+=u.correct;row.solo+=u.solo;
     }
   }
+  return {period,size:lengthOf(period),active,activeByUnit,scores,score:sumScores(scores),partial,legacy};
+}
+export type PeriodSummary=ReturnType<typeof periodSummary>;
+
+export function unitSummary(d:PeriodSummary,step:number) {
+  return {score:step<0?d.score:d.scores[step],active:step<0?d.active:d.activeByUnit[step],
+    size:d.size,partial:d.partial};
+}
+export type UnitSummary=ReturnType<typeof unitSummary>;
+
+// Keep a long custom range's full totals while drawing one window at a time.
+export function periodStats(days:DayRecord[],f:Period,step=-1,today=localDay()) {
+  const period=bounds(f,today),summary=periodSummary(days,period);
+  const pages=1+Math.ceil(Math.max(0,summary.size-chartDays)/stride);
+  const page=Math.min(Math.max(0,f.window),pages-1);
+  const last=shift(period.to,-page*stride);
+  const first=page===pages-1?period.from:shift(last,1-stride);
+  const known=new Map(days.filter(d=>d.day>=first&&d.day<=last).map(d=>[d.day,d]));
   const rows=range(lengthOf({from:first,to:last})).map((_,i):DayValue=>{
     const day=shift(first,i),entry=known.get(day);
     return {day,score:dayScore(entry,step),partial:!!entry?.partial};
   });
   const selected=rows.findIndex(row=>row.day===f.day);
   const latest=rows.reduce((n,r,i)=>r.score.total?i:n,rows.length-1);
-  const score=step<0?sumScores(scores):scores[step];
-  return {period,size,active,score,scores,rows,partial,legacy,pages,page,index:selected<0?latest:selected};
+  return {...summary,...unitSummary(summary,step),rows,pages,page,index:selected<0?latest:selected};
 }
 export type PeriodStats=ReturnType<typeof periodStats>;

@@ -75,7 +75,7 @@ export function comparisons(history, step = -1) {
 // Compute differences from the raw fractions rather than rounded labels.
 export function change(c, metric) {
     const { before, after } = c;
-    if (!before.total)
+    if (!before.total || !after.total)
         return;
     return (after[metric] * before.total - before[metric] * after.total) * 100 / (after.total * before.total);
 }

@@ -1,0 +1,164 @@
+/* Period controls and comparisons in the family view */
+.period-view,.measure-tabs{display:grid;gap:4px;padding:4px;background:#e7eff5;border-radius:12px}
+.period-view{grid-template-columns:1fr 1.16fr}
+.period-view button,.measure-tabs button{font-size:15px;font-weight:750;border-radius:9px;color:#245374;
+ min-height:44px;padding:.45em .9em;gap:.38em}
+.period-view button[aria-pressed=true],.measure-tabs button[aria-pressed=true]{
+ background:#086467;color:#fff;box-shadow:0 1px 4px #1738501a}
+.period-view button .icon{width:1.16em}
+.family .period-range{margin:0 0 .88em}
+.period-comparison{font-variant-numeric:tabular-nums;--color:#136898;--prior:#728ca3;--label:#46637a;
+ --stripe:repeating-linear-gradient(-45deg,var(--prior) 0 4px,#9db2c3 4px 6px)}
+.compare-dates{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.compare-dates>div{display:grid;align-self:stretch;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 10px;
+ border-radius:12px;padding:12px 14px;font-size:15px;font-weight:650;line-height:1.48}
+.compare-dates>.icon{color:#60829c}
+.compare-dates .prior{background:#edf2f7;color:#344f69;border:1px solid #c8d7e4}
+.compare-dates .current{background:#e3f5f5;color:#005b5c;border:1px solid #9bcdca}
+.compare-dates b{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.compare-dates b::before{content:"";display:block;width:1.08em;height:.7em;background:var(--stripe);border-radius:3px}
+.compare-dates .current b::before{background:#087775}
+.compare-dates span{text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.compare-dates span.incomplete{grid-area:auto/1/auto/-1;text-align:left;color:#814516;font-size:13px;font-weight:650}
+.compare-dates small{font-size:13px;padding:2px 7px;border-radius:6px;background:#ffffffc7;white-space:nowrap}
+.family .compare-focus h3,.family .compare-units h3{font-size:20px;line-height:1.4;margin:0}
+.family .compare-focus h3{margin:1.04em 0 .62em}
+.compare-focus .compare-missing,.period-comparison .archive-note{padding:10px 14px;background:#fff6e0;
+ border-radius:9px;color:#754705;font-size:14px;margin:.9em 0}
+.compare-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.period-comparison .correct{--color:#00776d;--ink:#006359}
+.period-comparison .solo{--color:#7251b9;--ink:#563593}
+.period-comparison .total,.period-comparison .average{--color:#1976a9;--ink:#0b5782}
+.period-comparison .active{--color:#446bb3;--ink:#35548f}
+.compare-card{border:1px solid #c7d8e5;background:white;border-radius:14px;padding:15px 17px 17px}
+.compare-heading,.compare-average,.compare-average>span{display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:4px 10px}
+.compare-heading h4{font-size:17px;margin:0;color:var(--ink);line-height:1.4}
+.compare-delta{color:#425d73;font-size:14px;line-height:1.55;font-weight:750;background:#ecf2f6;
+ display:inline-block;border-radius:7px;padding:.2em .66em}
+.compare-delta.gain{color:#006154;background:#def5ec}
+.compare-delta.loss{color:#8d4212;background:#fff0dd}
+.compare-delta.none{color:#50667a;font-size:13px;font-weight:600}
+.paired-bars{display:grid;gap:7px}
+.compare-card .paired-bars{margin-top:12px}
+/* Fixed value columns let every pair and every topic use identical track widths. */
+.compare-bar{display:grid;grid-template-columns:2.2em minmax(42px,1fr) 10.85em;
+ align-items:center;gap:10px;font-size:14px;color:var(--label);font-weight:700;line-height:1.36}
+.compare-bar.current{color:var(--ink)}
+.compare-track{height:13px;background:#e9eff4;overflow:hidden;border-radius:4px}
+.compare-track i{display:block;height:100%;border-radius:inherit;background:var(--stripe)}
+.compare-bar.current .compare-track i{background:var(--color)}
+.compare-track.missing{height:0;border-bottom:2px dotted #bdcbd6;border-radius:0}
+.compare-value{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+ column-gap:9px;white-space:nowrap}
+.compare-value strong{font:800 17px/1.32 var(--numbers)}
+.compare-value small{color:var(--label);font-size:13px;min-width:5.08em;text-align:right;font-weight:600}
+.compare-average{border-radius:10px;padding:10px 16px;font-size:15px;background:#eaf3fa;
+ color:#224e6f;margin-top:12px;gap:8px 18px}
+.compare-average>span{gap:6px;font-size:14px;font-weight:650}
+.compare-average .icon{margin:0 7px;width:1em}
+.compare-average strong{font-size:18px;font-weight:800}
+.family .compare-guide,.compare-units p{color:#405e76;font-size:14px;margin:.65em 0;line-height:1.68}
+.compare-units{margin:1.6em 0 .6em}
+.compare-all{border:1px solid #b6cadb;background:white;font-size:14px;min-height:42px;
+ color:#18587e;padding:.3em .68em;border-radius:9px}
+.measure-tabs{grid-template-columns:1fr 1.16fr 1fr 1fr 1fr;margin:12px 0}
+.measure-tabs button{padding:.4em .6em}
+.measure-tabs button[aria-pressed=true]{background:var(--color)}
+.compare-units ul{margin:10px 0;padding:0;list-style:none;background:white;
+ border-radius:14px;border:1px solid #c7d8e5;overflow:hidden}
+.compare-unit{display:grid;align-items:center;grid-template-columns:minmax(155px,24%) minmax(0,1fr);
+ padding:15px 21px;gap:14px 22px}
+.compare-unit+.compare-unit{border-top:1px solid #d7e4ed}
+.compare-unit.selected{background:#eff8fd;box-shadow:inset 4px 0 var(--color)}
+.compare-unit .compare-heading{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.compare-unit button{font-size:16px;font-weight:750;color:#084e76;text-decoration:underline;
+ text-align:left;text-underline-offset:3px;min-height:40px;gap:.3em}
+.compare-unit button .icon{width:1em;flex:none}
+.compare-unit .compare-bar{grid-template-columns:2.2em minmax(50px,1fr) 10.85em;font-size:15px}
+.compare-unit .compare-value strong{font-size:18px}
+.compare-unit .compare-value small{font-size:14px}
+@media(hover:hover){
+ .period-view button:hover,.measure-tabs button:hover,.compare-all:hover{outline:2px solid #5591ad;outline-offset:-2px}
+ .compare-unit button:hover{color:#00635e}
+}
+@container(max-width:920px){
+ .compare-dates>div{padding:12px;grid-template-columns:1fr auto;font-size:15px;gap:5px}
+ .compare-dates span{grid-column:1/-1;grid-row:2;text-align:left}
+ .compare-dates small{grid-column:2;grid-row:1}
+ .compare-card{padding:13px}
+ .compare-bar{gap:7px;grid-template-columns:2.2em minmax(38px,1fr) 10.85em}
+ .compare-value{column-gap:6px}
+ .compare-unit{gap:14px;padding:13px 16px}
+}
+@container(max-width:783px){
+ .period-view{width:100%}
+ .period-view button{padding:.35em .62em}
+ .compare-cards{grid-template-columns:minmax(0,1fr);gap:9px}
+ .compare-card .paired-bars{margin-top:9px}
+ .paired-bars{gap:6px}
+ .compare-unit .compare-bar{font-size:14px;grid-template-columns:2.2em minmax(40px,1fr) 10.85em}
+ .compare-unit .compare-value strong{font-size:17px}
+ .compare-unit .compare-value small{font-size:13px}
+ .compare-unit{grid-template-columns:146px minmax(0,1fr);gap:12px}
+ .compare-card{padding:13px 17px}
+}
+@container(max-width:618px){
+ .compare-unit{grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 14px 13px}
+ .compare-unit .compare-heading{flex-direction:row;align-items:center;gap:3px 8px}
+ .compare-average{display:grid;grid-template-columns:1fr auto;gap:7px}
+ .compare-average>span:not(.compare-delta){grid-column:1/-1;grid-row:2;justify-content:flex-start}
+ .compare-average .compare-delta{grid-column:2;grid-row:1}
+ .measure-tabs{grid-template-columns:repeat(6,1fr);gap:3px}
+ .measure-tabs button{grid-column:span 2;font-size:14px;min-height:40px}
+ .measure-tabs button:nth-child(-n+2){grid-column:span 3}
+ .compare-unit button,.compare-heading h4{font-size:16px}
+ .family .compare-focus h3,.family .compare-units h3{font-size:18px}
+ .compare-delta,.compare-average .compare-delta{font-size:13px}
+}
+@container(max-width:519px){
+ .period-view{gap:3px;padding:3px}
+ .period-view button{font-size:14px;padding:.32em .25em;gap:.32em}
+ .period-view button .icon{width:1.08em}
+ .compare-dates{grid-template-columns:minmax(0,1fr);gap:5px}
+ .compare-dates>.icon{display:none}
+ .compare-dates>div{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 6px;font-size:13px;padding:10px;border-radius:9px}
+ .compare-dates small{grid-column:auto;grid-row:auto;padding:2px 5px;font-size:12px}
+ .compare-dates span{grid-column:auto;grid-row:auto;text-align:center}
+ .compare-dates b{gap:4px}
+ .compare-dates b::before{width:.88em}
+ .compare-card{padding:12px 13px 14px}
+ .compare-heading{gap:5px}
+ .compare-delta,.compare-average .compare-delta{padding:.17em .58em}
+ .compare-average{margin-top:9px;padding:11px 13px}
+ .compare-average strong{font-size:16px}
+ .family .compare-guide,.compare-units p,.compare-focus .compare-missing,.period-comparison .archive-note{font-size:13px}
+ .compare-bar,.compare-unit .compare-bar{font-size:13px}
+ .compare-value strong,.compare-unit .compare-value strong{font-size:16px}
+ .compare-value small,.compare-unit .compare-value small{font-size:12px}
+ .compare-track{height:11px}
+ .compare-units{margin-top:1.2em}
+ .compare-all{font-size:13px}
+}
+@container(max-width:384px){
+ .period-view button{font-size:13px;padding:.25em}
+ .period-view button .icon{display:none}
+ .compare-dates>div{font-size:12px;padding:9px 7px;gap:4px}
+ .compare-dates small{font-size:11px;padding-inline:4px}
+ .compare-bar,.compare-unit .compare-bar{grid-template-columns:2.1em minmax(28px,1fr) 6.15em;gap:5px}
+ .compare-value{display:grid;text-align:right;padding-left:3px}
+ .compare-card,.compare-unit{padding-inline:11px}
+ .compare-card .paired-bars{margin-top:5px}
+ .compare-delta,.compare-average .compare-delta,.compare-delta.none{font-size:12px}
+ .compare-heading h4,.compare-unit button,.compare-average b{font-size:14px}
+ .family .compare-focus h3,.family .compare-units h3{font-size:16px}
+ .compare-average>span{font-size:13px;gap:4px}
+ .compare-average .icon{margin-inline:3px}
+ .measure-tabs button{font-size:13px;padding:.3em}
+}
+@media(forced-colors:active){
+ .compare-track{outline:1px solid CanvasText}
+ .compare-track i{forced-color-adjust:none;background:GrayText}
+ .compare-bar.current .compare-track i{background:Highlight}
+ .measure-tabs [aria-pressed=true],.period-view [aria-pressed=true]{outline:2px solid Highlight}
+}

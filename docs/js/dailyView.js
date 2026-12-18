@@ -1,8 +1,9 @@
 import { dateLabel, localDay } from './calendar.js';
+import { comparisonView } from './compareView.js';
 import { dailyOf } from './days.js';
 import { levels } from './math.js';
 import { shortUnit } from './modes.js';
-import { dayScore, periodStats, rateGroups, weekday } from './period.js';
+import { bounds, dayScore, periodStats, rateGroups, weekday } from './period.js';
 import { canPractice, rate, studyOf, sumScores } from './study.js';
 import { button as b, disabled, svg } from './ui.js';
 const spans = [['week', '１週間'], ['month', '１か月'], ['quarter', '３か月'], ['custom', '日付指定']];
@@ -21,10 +22,10 @@ export function periods(choice) {
     ${spans.map(([key, name]) => b('period-' + key, name, '', `aria-pressed="${choice === key}"`)).join('')}
   </div>`;
 }
-function customDates(stats, today) {
+function customDates(period, today) {
     return `<div class="custom-dates">
-    <label>開始日<input type="date" id="period-from" value="${stats.period.from}" max="${today}"></label>
-    <label>終了日<input type="date" id="period-to" value="${stats.period.to}" max="${today}"></label>
+    <label>開始日<input type="date" id="period-from" value="${period.from}" max="${today}"></label>
+    <label>終了日<input type="date" id="period-to" value="${period.to}" max="${today}"></label>
     ${b('applydates', '表示する', 'study-go')}
     <small id="period-error" role="alert"></small>
   </div>`;
@@ -155,35 +156,44 @@ function tables(d, step) {
         ${byUnit(sumScores(d.scores), -1)}${d.scores.map((s, i) => s.total ? byUnit(s, i) : '').join('')}
       </tbody></table></div>` : ''}`;
 }
+function dailyContent(stats, step, f, archive) {
+    const note = [
+        stats.legacy ? '更新前の記録は５問を終えた日で集計しています。' : '',
+        stats.partial ? '一部の履歴が残っていないため、確認できる分だけの集計です。' : '',
+        archive
+    ].join('');
+    return `<p class="period-range">${svg('calendar')}${dates(stats.period.from, stats.period.to)} <b>${stats.size}日間</b></p>
+    ${summary(stats, step)}
+    ${note ? `<p class="archive-note">${note}</p>` : ''}
+    ${chart(stats, f)}
+    ${tables(stats, step)}`;
+}
 export function dailyView(p, study, f, step, today = localDay()) {
     const log = dailyOf(p, study);
-    const stats = periodStats(log, f, step, today);
     // Compare against every dated answer for this topic, including dates
     // outside the chosen range. Only the undated remainder is cumulative-only.
     const total = step < 0 ? sumScores(study.scores).total : study.scores[step].total;
     const undated = total - log.reduce((n, d) => n + dayScore(d, step).total, 0);
-    const note = [
-        stats.legacy ? '更新前の記録は５問を終えた日で集計しています。' : '',
-        stats.partial ? '一部の履歴が残っていないため、確認できる分だけの集計です。' : '',
-        undated > 0 ? `${topic(step)}の累計${total}問のうち、日付が分からない${undated}問は累計だけに含めています。` : ''
-    ].join('');
+    const archive = undated > 0 ? `${topic(step)}の累計${total}問のうち、日付が分からない${undated}問は累計だけに含めています。` : '';
     const choices = levels.map((_, i) => `<option value="${i}" ${step === i ? 'selected' : ''}>${topic(i)}</option>`).join('');
     const practice = canPractice(p, step, study) ? b('drill-unit-' + step, svg('play') + '５問復習', 'study-go', `aria-label="${topic(step)}を５問復習"`) : '';
     return `<div class="records-heading period-head"><h2>期間別の記録</h2>${practice}</div>
     ${periods(f.span)}
-    ${f.span === 'custom' ? customDates(stats, today) : ''}
+    ${f.span === 'custom' ? customDates(bounds(f, today), today) : ''}
     <div class="record-filters day-filter">
      <label>単元<select id="day-topic"><option value="-1">全単元</option>${choices}</select></label>
-     <p class="period-range">${svg('calendar')}${dates(stats.period.from, stats.period.to)} <b>${stats.size}日間</b></p>
+     <div role="group" aria-label="記録の見方" class="period-view">
+       ${b('periodview-graph', svg('trend') + '日ごとの推移', '', `aria-pressed="${!f.compare}"`)}
+       ${b('periodview-compare', svg('compare') + '前の期間と比較', '', `aria-pressed="${f.compare}"`)}
+     </div>
     </div>
-    ${summary(stats, step)}
-    ${note ? `<p class="archive-note">${note}</p>` : ''}
-    ${chart(stats, f)}
-    ${tables(stats, step)}
+    ${f.compare ? comparisonView(log, f, step, today, archive) : dailyContent(periodStats(log, f, step, today), step, f, archive)}
     <details class="record-help"><summary>期間とグラフの見方</summary>
       <p>１週間は今日を含めた７日間です。１か月と３か月は、それぞれ前の月と３か月前の同じ日の翌日から今日までです。同じ日がない月は月末で区切ります。日付指定は両端の日を含みます。</p>
+      ${f.compare ? `<p>１週間はその前の７日間、１か月と３か月はそれぞれ直前の１か月、３か月と比べます。日付指定は直前の同じ日数と比べます。月によっては日数が異なります。</p>
+      <p>差は今回の値から前の期間の値を引き、最後に丸めています。正答率が60％から80％になると、差は＋20ポイントです。片方に解答がない場合は正答率の差を出しません。学習量はこの端末に記録された解答数です。</p>` : ''}
       <p>最初に答えた日に、１問につき１回だけ数えます。正答率はヒントを使った初回正解も含みます。「ヒントなし」は、解答数のうちヒントなしで１回目に正解した割合です。期間の割合はその期間の解答数から計算します。</p>
-      <p>見本だけの問題、図鑑の１問、その場での答え直しは数えません。日付の分からない過去の解答は累計だけに含みます。折れ線の点は解答のあった日や区間です。間が空くと薄い点線で結びます。学習日数は、選んだ単元で解答した日数です。</p>
+      <p>見本だけの問題、図鑑の１問、その場での答え直しは数えません。日付の分からない過去の解答は累計だけに含みます。${f.compare ? '' : '折れ線の点は解答のあった日や区間です。間が空くと薄い点線で結びます。'}学習日数は、選んだ単元で解答した日数です。</p>
     </details>`;
 }
 // During dragging, keep the native range control in the DOM so it retains

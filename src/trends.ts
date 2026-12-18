@@ -76,9 +76,9 @@ export function comparisons(history:ReviewPoint[],step=-1) {
 }
 
 // Compute differences from the raw fractions rather than rounded labels.
-export function change(c:Comparison,metric:Metric) {
+export function change(c:Pick<Comparison,'before'|'after'>,metric:Metric) {
   const {before,after}=c;
-  if(!before.total)return;
+  if(!before.total||!after.total)return;
   return (after[metric]*before.total-before[metric]*after.total)*100/(after.total*before.total);
 }
 export function changeLabel(points:number|undefined) {

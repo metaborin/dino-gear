@@ -11,6 +11,7 @@ import { reviewHub, units } from './modes.js';
 import { defaultFilter, records } from './records.js';
 import { pageLength } from './trends.js';
 import { bounds, rangeError } from './period.js';
+import { measureKeys, measures } from './compare.js';
 import { moveDay } from './dailyView.js';
 import { previewPoint } from './trendView.js';
 import { studyOf } from './study.js';
@@ -405,8 +406,34 @@ function beginReview(mode, item) {
             return startDrill(p, 'unit', miss.problem.step, Math.random, index);
     }
 }
+// Applying the selected topic or comparison must also honour dates the
+// parent just typed, even if they skipped the separate display button.
+function applyPeriodDates() {
+    const current = filters.period;
+    if (current.span !== 'custom')
+        return true;
+    const from = stage.querySelector('#period-from').value;
+    const to = stage.querySelector('#period-to').value;
+    const error = rangeError(from, to);
+    if (error) {
+        const alert = document.getElementById('period-error');
+        alert.textContent = error;
+        alert.scrollIntoView({ block: 'nearest' });
+        return false;
+    }
+    if (from !== current.from || to !== current.to)
+        filters.period = { ...current, from, to, window: 0, day: '' };
+    return true;
+}
 function refreshPeriod(focus = '', control = '') {
     redrawInPlace(control, focus);
+    if (filters.period.compare) {
+        const dates = stage.querySelector('.compare-dates')?.innerText ?? '';
+        const overview = stage.querySelector('#compare-overview')?.innerText ?? '';
+        const byUnit = stage.querySelector('.compare-units') ? '単元ごとの比較　' + measures[filters.period.measure] : '';
+        live.textContent = [dates, overview, byUnit].filter(Boolean).join('。');
+        return;
+    }
     const summary = Array.from(stage.querySelectorAll('.period-summary>div'), item => Array.from(item.children, el => el.textContent).join('　')).join('。');
     live.textContent = [stage.querySelector('#day-topic option:checked')?.textContent,
         stage.querySelector('.period-range')?.textContent, summary].join('　');
@@ -442,6 +469,8 @@ function handle(action, keyboard = false) {
                 return;
             if (arg !== 'week' && arg !== 'month' && arg !== 'quarter' && arg !== 'custom')
                 return;
+            if (arg === 'custom' && filters.period.span === 'custom' && !applyPeriodDates())
+                return;
             filters.tab = 'daily';
             const current = filters.period;
             const dates = arg === 'custom' && (!current.from || !current.to) ? bounds(current) : {};
@@ -450,16 +479,26 @@ function handle(action, keyboard = false) {
             break;
         }
         case 'applydates': {
-            if (screen !== 'records' || filters.tab !== 'daily' || filters.period.span !== 'custom')
+            if (screen !== 'records' || filters.tab !== 'daily' || filters.period.span !== 'custom' || !applyPeriodDates())
                 return;
-            const from = stage.querySelector('#period-from').value;
-            const to = stage.querySelector('#period-to').value;
-            const error = rangeError(from, to);
-            if (error) {
-                document.getElementById('period-error').textContent = error;
+            refreshPeriod(keyboard ? action : '');
+            break;
+        }
+        case 'periodview':
+        case 'measure': {
+            if (screen !== 'records' || filters.tab !== 'daily' || !applyPeriodDates())
                 return;
+            if (cmd === 'periodview') {
+                if (arg !== 'compare' && arg !== 'graph')
+                    return;
+                filters.period.compare = arg === 'compare';
             }
-            filters.period = { ...filters.period, from, to, window: 0, day: '' };
+            else {
+                const metric = measureKeys.find(key => key === arg);
+                if (!metric || !filters.period.compare)
+                    return;
+                filters.period.measure = metric;
+            }
             refreshPeriod(keyboard ? action : '');
             break;
         }
@@ -467,7 +506,7 @@ function handle(action, keyboard = false) {
         case 'daypage':
         case 'dayunit':
         case 'grouping': {
-            if (screen !== 'records' || filters.tab !== 'daily')
+            if (screen !== 'records' || filters.tab !== 'daily' || !applyPeriodDates())
                 return;
             if (cmd === 'series') {
                 if (arg !== 'both' && arg !== 'correct' && arg !== 'solo')
@@ -488,7 +527,7 @@ function handle(action, keyboard = false) {
                 filters.step = arg === 'all' ? -1 : Number(arg);
                 filters.period.day = '';
                 refreshPeriod('', keyboard ? 'day-topic' : '');
-                stage.querySelector('.day-filter')?.scrollIntoView();
+                stage.querySelector('.period-head')?.scrollIntoView();
                 break;
             }
             refreshPeriod(keyboard ? action : '');
@@ -853,6 +892,10 @@ stage.addEventListener('input', e => {
 stage.addEventListener('change', e => {
     const el = e.target;
     if (screen === 'records' && el.id === 'day-topic' && filters.tab === 'daily' && fresh()) {
+        if (!applyPeriodDates()) {
+            el.value = String(filters.step);
+            return;
+        }
         filters.step = Number(el.value);
         filters.period.day = '';
         refreshPeriod('', el.id);

@@ -90,7 +90,7 @@ test('installation contains the playable game, full offline download includes ev
   for (const dir of ['media','js']) {
     for(const name of readdirSync('docs/'+dir)) assert.ok(cacheData.has(base+dir+'/'+name),name);
   }
-  for(const path of ['index.html','app.webmanifest','js/calendar.js','js/adaptive.js','js/records.js','js/study.js','js/trends.js','js/trendView.js','js/days.js','js/period.js','js/dailyView.js','js/capsule.js','icon-192.png','icon-512.png','icon-180.png','world.css','practice.css','missions.css','rarity.css','child.css','review.css','period.css']) assert.ok(cacheData.has(base+path));
+  for(const path of ['index.html','app.webmanifest','js/calendar.js','js/adaptive.js','js/records.js','js/study.js','js/trends.js','js/trendView.js','js/days.js','js/period.js','js/dailyView.js','js/compare.js','js/compareView.js','js/capsule.js','icon-192.png','icon-512.png','icon-180.png','world.css','practice.css','missions.css','rarity.css','child.css','review.css','period.css','compare.css']) assert.ok(cacheData.has(base+path));
   assert.equal(await (await run('fetch',base+'?from=test')).text(),readFileSync('docs/index.html','utf8'));
   assert.equal(await run('fetch','https://example.test/kyoryu-keisan/'),undefined);
 });
