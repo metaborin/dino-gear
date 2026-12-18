@@ -10,6 +10,8 @@ import {path,startWords} from './path.js';
 import {canRepeatDrill,solvedCount} from './study.js';
 import {crew,progress} from './training.js';
 import {mixButton,reviewButton,shortUnit,todayScope,unitButton} from './modes.js';
+import {weeklyReview} from './week.js';
+import {todayButton} from './weekView.js';
 export {growth,team} from './training.js';
 
 const chooseStar=()=>b('heroes',svg('crown')+'<b>しゅやく<span>を えらぶ</span></b>','swap-hero','aria-label="しゅやくを えらぶ"');
@@ -44,7 +46,7 @@ export function home(p:Player,animated:boolean) {
         <div class="location">${done?path(done,false):svg('book')}<span>${line}</span></div>
         <h2>${goal}</h2>
       </div>
-      <div class="startrow${offerMix?' has-mix':''}">${primary}${offerMix?mixButton():''}${unitButton()}${reviewButton()}</div>
+      <div class="startrow${offerMix?' has-mix':''}">${primary}${todayButton(weeklyReview(p))}${offerMix?mixButton():''}${unitButton()}${reviewButton()}</div>
     </div>
     ${b('roar',`<span class="pilot ${star.short.length>7?'long-name':''}">${starCount?starBadge(starCount):claw}<b>${star.short}</b><small>${svg('burst')}ほえる</small></span>`,'dino-touch',`aria-label="${star.name}が ほえる"`)}
     ${team}${soundSwitch(p)}
@@ -76,6 +78,7 @@ export function results(p:Player,r:Report,animated:boolean) {
   const backToReview=r.drill&&!canRepeatDrill(p,r.drill,r.step);
   const last=r.results[4];
   const solved=r.drill?solvedCount(p,r.results):0;
+  const daily=r.drill==='unit'&&p.reviewWeek?.done&&p.reviewWeek.day===r.day&&p.reviewWeek.steps[0]===r.step;
   const praise=solved?'まえの もんだいを '+solved+'もん ひとりで とけたね！':last.outcome==='self' ? '「'+equation(last.problem)+'」も ひとりで できたね！':
     'さいごまで いっしょに できたね！';
   return `<section class="success zone${zone}">
@@ -85,7 +88,7 @@ export function results(p:Player,r:Report,animated:boolean) {
     ${b('again',svg('replay')+'もういちど ほえる','replay',`aria-label="${actor(p.gear,p.hero,equipped(p,p.hero)).name}が もういちど ほえる"`)}
   </section>
   <div class="rewards">
-    <div class="prize-copy"><h2>${r.drill?'<span>ふくしゅう</span>　':r.mixDay?'<span>おまかせ</span>　':r.manual?`<span>${shortUnit(r.step)}</span>　`:''}<span>ごほうび ゲット！</span></h2>
+    <div class="prize-copy"><h2>${daily?'<span>きょうのふくしゅう</span>　':r.drill?'<span>ふくしゅう</span>　':r.mixDay?'<span>おまかせ</span>　':r.manual?`<span>${shortUnit(r.step)}</span>　`:''}<span>ごほうび ゲット！</span></h2>
     <div class="gain">${gains.map(item=>`<b>${item}</b>`).join('')}</div><p>${praise}</p></div>
     <nav class="actions play-more" aria-label="つぎは どうする？">
       ${b('home',svg('home')+'ホームへ','result-home','aria-label="ホームへ もどる"')}

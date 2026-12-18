@@ -6,6 +6,7 @@ import { localDay, schoolLimit } from './calendar.js';
 import { sameProblem, validScope } from './study.js';
 import { trendLimit } from './trends.js';
 import { realDay } from './period.js';
+import { weekSize } from './week.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -149,6 +150,13 @@ export function parse(raw) {
             return;
         if (!Array.isArray(p.days) || !p.days.every(day) || new Set(p.days).size !== p.days.length)
             return;
+        // The optional forecast can be recomputed independently of the history.
+        const week = p.reviewWeek;
+        if (week !== undefined && (!week || !realDay(week.day) || !Array.isArray(week.steps) ||
+            week.steps.length !== weekSize || !week.steps.every(validStep) || !Array.isArray(week.visits) ||
+            week.visits.length !== weekSize || !week.visits.every(n => int(n, weekSize - 1)) ||
+            (week.done !== undefined && (week.done !== true || !p.days.includes(week.day)))))
+            delete p.reviewWeek;
         if (![p.streak, p.visits].every(arr => arr.length === levels.length && arr.every(n => int(n))))
             return;
         // V1 saved a single reward per day and inferred Rex's balance from that date list.

@@ -4,9 +4,8 @@ import {dateLabel,localDay,schoolLimit,schoolPlan} from './calendar.js';
 import {mixPlan} from './adaptive.js';
 import {recordLinks} from './records.js';
 import {canPractice,studyOf,type Drill} from './study.js';
-import {dailyOf} from './days.js';
-import {initialPeriod} from './period.js';
-import {comparePeriods} from './compare.js';
+import {weeklyReview} from './week.js';
+import {weekPanel} from './weekView.js';
 import {weeklyAdvice} from './adviceView.js';
 import {byDate,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
@@ -67,7 +66,7 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
   const pending=active&&!isClear(active)?[active,...p.paused]:p.paused;
   const day=localDay(),n=focus(p,day);
   const study=studyOf(p);
-  const week=comparePeriods(dailyOf(p,study),initialPeriod(),day);
+  const week=weeklyReview(p,day,study);
   const where=review??latest?.results[4].problem;
   const counts=latest?stats(latest.results):[0,0,0];
   const log=reports.map((r,i)=>`<details ${i===0?'open':''}>
@@ -78,12 +77,13 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
   return statusBar('おうちの方へ','', 'home')+`
    <div class="family">
     <nav class="subnav">
-      ${b('jump-progress','学習記録')}${b('jump-range','練習範囲')}${b('jump-effects','音と演出')}${b('jump-data','保存')}
+      ${b('jump-progress','学習記録')}${b('jump-weekplan','復習計画')}${b('jump-range','練習範囲')}${b('jump-effects','音と演出')}${b('jump-data','保存')}
     </nav>
     <section id="progress">
      <h2>学習記録</h2>
      ${recordLinks(p,undefined,study)}
-     ${week?weeklyAdvice(week,i=>canPractice(p,i,study)):''}
+     ${weeklyAdvice(week.comparison,i=>canPractice(p,i,study))}
+     ${weekPanel(week)}
      <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
      ${pending.map(m=>`<div class="in-progress"><h3>途中　${m.drill?reviewLabel(m.drill,m.step):m.mixDay?'おまかせ　'+dateLabel(m.mixDay)+'開始':(m.manual?'単元別　':'通常　')+levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem,false)} です。</p></div>`).join('')}
      ${latest?`<h3>直近の５問　${latest.day}</h3>

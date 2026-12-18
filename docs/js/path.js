@@ -14,7 +14,7 @@ export function startWords(p) {
     const active = continuation(p);
     return !active ? (byDate(p) ? 'おまかせ ５もん' : '５もん はじめる') : isClear(active) ? 'ごほうびを みる' : 'つづきから';
 }
-export const helpVoice = (p) => 'いち。おまかせは、いままでに ならった ところから、ごもん でるよ。わからないときは、ヒントを おしてね。' +
+export const helpVoice = (p) => 'いち。おまかせは、いままでに ならった ところから、ごもん でるよ。きょうのふくしゅうなら、おすすめの ごもんだよ。わからないときは、ヒントを おしてね。' +
     'に。ごもん おわると、ガチャけんと コアが もらえるよ。ガチャで なかまを あつめよう。' +
     'さん。そだてるで コアを いれよう。さんこで しんか。ろっこで また しんかするよ。やすむを おしても、つづきから できるよ。' +
     (p.cards.length ? 'しゅやくは ホームに、おともは けいさんに でてくるよ。' : '');
@@ -26,6 +26,7 @@ export function howto(p) {
       <ol>${card(1, `<span class="sample-sum" role="img" aria-label="２ たす １ は ３"><i>●</i><i>●</i><i>◆</i><b>２＋１＝３</b></span>`, 'けいさん しよう！', 'おまかせで ５もん。<br>こまったら ' + svg('bulb') + ' ヒント！')}
       ${card(2, pass + svg('next') + image('pod'), 'ガチャを ひこう！', 'ガチャけん １まいで<br>なかまに あえるよ。')}
       ${card(3, core + svg('next') + face(-1, 1), 'そだてよう！', '５もんで コア １こ。<br>３こで しんか。<br>６こで また しんか！')}</ol>
+      <p class="extra-tip">${svg('calendar')}きょうのふくしゅうで おすすめの ５もん！</p>
       <p class="extra-tip">${svg('pause')}「やすむ」の あとは「つづきから」</p>
       ${p.cards.length ? `<p class="extra-tip">${svg('crown')} しゅやくは ホーム　${svg('pair')} おともは けいさん</p>` : ''}
       ${b('start', svg('play') + startWords(p), 'primary')}

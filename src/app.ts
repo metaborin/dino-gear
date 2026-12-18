@@ -3,7 +3,7 @@ import {reading} from './math.js';
 import {localDay} from './calendar.js';
 import {
   advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level,
-  equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startUnit, submit, trainee, typeNumber, wear, type Exercise
+  equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
 import {Notebook,key} from './storage.js';
@@ -18,6 +18,7 @@ import {measureKeys,measures} from './compare.js';
 import {moveDay} from './dailyView.js';
 import {previewPoint} from './trendView.js';
 import {studyOf} from './study.js';
+import {rememberWeek} from './week.js';
 import {helpVoice,howto} from './path.js';
 import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
@@ -332,7 +333,10 @@ function handle(action:string,keyboard=false) {
       if (screen==='help'&&!readAloud(helpVoice(p),p.settings))
         showToast(p.settings.volume?'えを みながら よんでね。':'おとが ０に なっているよ。');
       break;
-    case 'home': case 'rest': case 'help': case 'units': case 'review': case 'parent': case 'confirm': go(cmd);break;
+    case 'home': case 'rest': case 'help': case 'units': case 'review': case 'confirm': go(cmd);break;
+    case 'parent':
+      if(rememberWeek(p)&&!save())return;
+      go('parent');break;
     case 'advice':
       if(screen!=='parent')return;
       filters={...defaultFilter(),tab:'daily'};
@@ -464,13 +468,16 @@ function handle(action:string,keyboard=false) {
       moveLock();
       break;
     }
-    case 'start': case 'unit': case 'repeat': case 'mix': case 'resume': case 'drill': {
+    case 'start': case 'unit': case 'repeat': case 'mix': case 'resume': case 'drill': case 'today': {
+      if(cmd==='today'&&screen!=='home'&&screen!=='parent')return;
       const route=arg==='normal'?-1:Number(arg);
-      const m=cmd==='drill'?beginReview(arg,item):
+      const m=cmd==='today'?startToday(p):
+        cmd==='drill'?beginReview(arg,item):
         cmd==='unit'?startUnit(p,route):
         cmd==='mix'?startMix(p):
         cmd==='resume'?resume(p,Number(arg)):
         cmd==='repeat'?repeatSet(p):start(p);
+      if(m?.drill==='unit'&&cmd!=='today'&&!isClear(m))rememberWeek(p);
       if (!m||!save()) return;
       if (isClear(m)) { solve('next',keyboard); return; }
       fx('start',p.settings);go('lesson');break;
@@ -552,7 +559,9 @@ function handle(action:string,keyboard=false) {
       if (!card) return;
       trial=exercise(card.problem);go('lesson');break;
     }
-    case 'jump': document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
+    case 'jump':
+      if(keyboard&&arg==='weekplan')document.getElementById('week-title')?.focus({preventScroll:true});
+      document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
     case 'saveSuits': if (screen==='parent') saveSuits();break;
     case 'audition': case 'trySuit':
       if (screen==='parent' && (cmd==='audition'||previewTier>0))
@@ -587,7 +596,7 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['drill','mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
+  const guarded=['today','parent','drill','mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
     void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);
@@ -670,6 +679,7 @@ stage.addEventListener('change',e=>{
     case 'limit':
       s.limit=value;
       if (s.fixed>value) s.fixed=value;
+      rememberWeek(p);
       break;
     case 'fixed':
       if (value===-2) {s.fixed=-1;s.sequence=true;}

@@ -1,5 +1,5 @@
 import {
-  answer, choose, expression, levels, options, warmup,
+  answer, choose, expression, levels, options, pool, shuffle, warmup,
   type Outcome, type Problem, type Random, type Result
 } from './math.js';
 
@@ -7,6 +7,7 @@ import {localDay,schoolLimit} from './calendar.js';
 import {mixPlan,mixQuestions,mixReview} from './adaptive.js';
 import {drillQuestions,recordAttempt,sameProblem,type Drill,type Study} from './study.js';
 import {recordReview} from './trends.js';
+import {weeklyReview,updateWeek,type ReviewWeek} from './week.js';
 export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
@@ -37,7 +38,7 @@ export type Player = {
   version: 3; revision: number; nextId: number; mixClears?: number; drillClears?: number; study?: Study;
   power: number; repeats: number; paused: Mission[]; habitat?: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
-  reviews: Review[]; reports: Report[]; active?: Mission;
+  reviews: Review[]; reports: Report[]; active?: Mission; reviewWeek?: ReviewWeek;
   queue: Ticket[]; cards: Card[]; ally: number; hero: number; used: number; gear: number;
 };
 
@@ -162,6 +163,20 @@ export function startDrill(p:Player,kind:Drill,unit=-1,random:Random=Math.random
     drill:kind,tasks,results:[],current:exercise(tasks[0],random)});
 }
 
+// The home and family shortcuts open the same unit. Reuse any unfinished
+// review of that unit, including an existing answer or hint.
+export function startToday(p:Player,day=localDay(),random:Random=Math.random){
+  const week=weeklyReview(p,day);
+  p.reviewWeek=week.snapshot;
+  if(week.pending)return activate(p,week.pending);
+  if(!week.first)return startDrill(p,'unit',week.today,random);
+  // A new player has no evidence to rank yet. The starter is the simplest
+  // five-question unit and does not mark a topic as weak or advance a stage.
+  const tasks=shuffle([...pool(0)],random).slice(0,5).map(q=>({...q}));
+  return activate(p,{id:p.nextId++,slot:nextSlot(p),step:0,intro:false,gentle:true,
+    drill:'unit',tasks,results:[],current:exercise(tasks[0],random)});
+}
+
 export function startUnit(p:Player,unit:number,random:Random=Math.random,day=localDay()) {
   if (!Number.isInteger(unit)||unit<-1||unit>=levels.length) return;
   const saved=unfinished(p,unit);
@@ -262,6 +277,7 @@ function closeMission(p: Player, m: Mission, day: string): Report {
   p.reports.unshift(report);
   recordReview(p);
   p.reports.length=Math.min(p.reports.length,30);
+  updateWeek(p,m,day);
   return report;
 }
 

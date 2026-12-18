@@ -1,8 +1,9 @@
-import { answer, choose, expression, levels, options, warmup } from './math.js';
+import { answer, choose, expression, levels, options, pool, shuffle, warmup } from './math.js';
 import { localDay, schoolLimit } from './calendar.js';
 import { mixPlan, mixQuestions, mixReview } from './adaptive.js';
 import { drillQuestions, recordAttempt, sameProblem } from './study.js';
 import { recordReview } from './trends.js';
+import { weeklyReview, updateWeek } from './week.js';
 export { localDay } from './calendar.js';
 import { goals, members, regionOf, regions, roster, weight } from './islands.js';
 export function newPlayer() {
@@ -131,6 +132,21 @@ export function startDrill(p, kind, unit = -1, random = Math.random, index) {
     return activate(p, { id: p.nextId++, slot: nextSlot(p), step, intro: false, gentle: false,
         drill: kind, tasks, results: [], current: exercise(tasks[0], random) });
 }
+// The home and family shortcuts open the same unit. Reuse any unfinished
+// review of that unit, including an existing answer or hint.
+export function startToday(p, day = localDay(), random = Math.random) {
+    const week = weeklyReview(p, day);
+    p.reviewWeek = week.snapshot;
+    if (week.pending)
+        return activate(p, week.pending);
+    if (!week.first)
+        return startDrill(p, 'unit', week.today, random);
+    // A new player has no evidence to rank yet. The starter is the simplest
+    // five-question unit and does not mark a topic as weak or advance a stage.
+    const tasks = shuffle([...pool(0)], random).slice(0, 5).map(q => ({ ...q }));
+    return activate(p, { id: p.nextId++, slot: nextSlot(p), step: 0, intro: false, gentle: true,
+        drill: 'unit', tasks, results: [], current: exercise(tasks[0], random) });
+}
 export function startUnit(p, unit, random = Math.random, day = localDay()) {
     if (!Number.isInteger(unit) || unit < -1 || unit >= levels.length)
         return;
@@ -254,6 +270,7 @@ function closeMission(p, m, day) {
     p.reports.unshift(report);
     recordReview(p);
     p.reports.length = Math.min(p.reports.length, 30);
+    updateWeek(p, m, day);
     return report;
 }
 export function submit(p, missionId, index, showModel = false, day = localDay()) {

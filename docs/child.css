@@ -124,6 +124,8 @@
 }
 @media(max-width:559px) and (max-height:710px){
  [data-view="home"] .hero{--art:clamp(177px,min(58cqw,33svh),234px)}
+ [data-view="home"] .hero:has(.companion){--art:clamp(calc(19.4cqw + 121px),min(58cqw,33svh),234px)}
+ .hero:has(.companion) .sound{top:min(22cqw,calc(var(--art) - 121px))}
  [data-view="home"] .homecopy{padding-bottom:14px}
  [data-view="home"] .startrow .launch{min-height:51px;font-size:21px}
  [data-view="home"] .startrow .unit-open{min-height:45px;font-size:16px}
@@ -138,7 +140,6 @@
  .base-nav .swap-hero b span{display:none}
  .base-nav .quiet{font-size:13px;gap:2px}
  .base-nav .quiet:first-child{padding-inline:4px}
- .hero:has(.companion) .sound{top:calc(var(--art) - 121px)}
  .instructions li{padding-block:2cqw}
  .instructions-copy p,.extra-tip{font-size:14px}
  .profile.split{padding-block:5px 7px}
