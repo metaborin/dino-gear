@@ -298,7 +298,8 @@ function handle(action:string,keyboard=false) {
     }
     case 'jump': document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
     case 'preview':
-      showFilm(arg as Film,Number(item),p.settings,()=>moveLock(),true); break;
+      // Previews never spend a ticket or change the current gear.
+      showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true); break;
     case 'reset':
       if (screen!=='confirm') return;
       book.reset();

@@ -446,7 +446,8 @@ function handle(action, keyboard = false) {
             document.getElementById(arg)?.scrollIntoView({ behavior: motion(p.settings) ? 'smooth' : 'auto' });
             break;
         case 'preview':
-            showFilm(arg, Number(item), p.settings, () => moveLock(), true);
+            // Previews never spend a ticket or change the current gear.
+            showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
             break;
         case 'reset':
             if (screen !== 'confirm')
