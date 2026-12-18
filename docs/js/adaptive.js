@@ -18,7 +18,7 @@ function difficulty({ outcome, wrong }) {
         return .65;
     return wrong === undefined ? .4 : .25;
 }
-function practiceNeeds(reports, limit) {
+export function practiceNeeds(reports, limit) {
     const needs = range(limit + 1).map(() => 0), seen = needs.slice();
     // Newest first, including focused practice. Eight successes completely
     // displace an earlier difficulty even if it is still in the 30-set log.

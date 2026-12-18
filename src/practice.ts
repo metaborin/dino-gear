@@ -118,7 +118,7 @@ export function practiceView(p:Player,l:Lesson) {
   const meter=practice?'カードの １もん':
     path(index+Number(done||!!l.walking),!done&&!l.walking,done)+`<span class="step-number">${index+1}もんめ</span>`;
   const header=`<header class="quiz-head">${topLeft}
-   <div class="progress">${!practice&&(p.active?.manual||p.active?.mixDay)?`<strong class="quiz-topic">${shortUnit(ex.problem.step)}</strong>`:''}${meter}</div>
+   <div class="progress">${!practice&&(p.active?.manual||p.active?.mixDay||p.active?.drill)?`<strong class="quiz-topic">${p.active?.drill?'<span class="quiz-review">ふくしゅう　</span>':''}${shortUnit(ex.problem.step)}</strong>`:''}${meter}</div>
    ${b('speak',svg('speaker')+(l.spoken?'とじる':'きく'),'quiet',`aria-pressed="${l.spoken}"`)}</header>`;
   const line=done?g.solve.split('。').filter(Boolean).map(s=>`<span>${s.trim()}。</span>`).join(''):message(l);
   const support=`<div class="coach">${buddy}<p>${l.spoken?reading(ex.problem,done):line}</p></div>`;

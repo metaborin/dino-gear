@@ -3,8 +3,9 @@ import { equation, expression } from './math.js';
 import { byDate, clears, companionRank, continuation, cores, duplicateCores, equipped, focus, getCard, guarantee, isClear, nextRegion, remaining, stars, trainee } from './session.js';
 import { button as b, claw, core, face, glow, image, logo, meter, pad, pass, portrait, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
 import { path, startWords } from './path.js';
+import { canRepeatDrill, solvedCount } from './study.js';
 import { crew, progress } from './training.js';
-import { mixButton, shortUnit, todayScope, unitButton } from './modes.js';
+import { mixButton, reviewButton, shortUnit, todayScope, unitButton } from './modes.js';
 export { growth, team } from './training.js';
 const chooseStar = () => b('heroes', svg('crown') + '<b>しゅやく<span>を えらぶ</span></b>', 'swap-hero', 'aria-label="しゅやくを えらぶ"');
 const rank = (card) => card ? ['base', 'silver', 'gold'][companionRank(card)] : 'locked';
@@ -24,7 +25,7 @@ export function home(p, animated) {
     const ally = getCard(p), n = p.cards.length, tickets = p.queue.length;
     const done = active?.results.length ?? 0, complete = !!active && isClear(active);
     const normal = byDate(p);
-    const topic = active ? shortUnit(active.mixDay ? active.current.problem.step : active.step) : normal ? todayScope(p) : shortUnit(focus(p));
+    const topic = active?.drill ? 'ふくしゅう' : active ? shortUnit(active.mixDay ? active.current.problem.step : active.step) : normal ? todayScope(p) : shortUnit(focus(p));
     const offerMix = !!active || !normal;
     const line = complete ? '５もん できた！' : done ? 'あと ' + (5 - done) + 'もん！' : topic;
     const goal = complete ? 'ごほうび ゲット！' : done ? topic : `５もんで ${pass} ガチャけん！`;
@@ -37,7 +38,7 @@ export function home(p, animated) {
         <div class="location">${done ? path(done, false) : svg('book')}<span>${line}</span></div>
         <h2>${goal}</h2>
       </div>
-      <div class="startrow${offerMix ? ' has-mix' : ''}">${primary}${offerMix ? mixButton() : ''}${unitButton()}</div>
+      <div class="startrow${offerMix ? ' has-mix' : ''}">${primary}${offerMix ? mixButton() : ''}${unitButton()}${reviewButton()}</div>
     </div>
     ${b('roar', `<span class="pilot ${star.short.length > 7 ? 'long-name' : ''}">${starCount ? starBadge(starCount) : claw}<b>${star.short}</b><small>${svg('burst')}ほえる</small></span>`, 'dino-touch', `aria-label="${star.name}が ほえる"`)}
     ${team}${soundSwitch(p)}
@@ -64,8 +65,10 @@ export function results(p, r, animated) {
     const gains = [r.ticket ? pass + 'ガチャけん ＋１' : '', r.core ? core + (trainees.length ? 'レックス コア' : 'コア') + ' ＋１' : '',
         ...trainees.map(id => core + roster[id][1] + ' ＋１')].filter(Boolean);
     const repeat = r.manual && r.step <= p.settings.limit;
+    const backToReview = r.drill && !canRepeatDrill(p, r.drill, r.step);
     const last = r.results[4];
-    const praise = last.outcome === 'self' ? '「' + equation(last.problem) + '」も ひとりで できたね！' :
+    const solved = r.drill ? solvedCount(p, r.results) : 0;
+    const praise = solved ? 'まえの もんだいを ' + solved + 'もん ひとりで とけたね！' : last.outcome === 'self' ? '「' + equation(last.problem) + '」も ひとりで できたね！' :
         'さいごまで いっしょに できたね！';
     return `<section class="success zone${zone}">
     ${animated ? `<video class="backdrop idle" aria-label="${zones[zone]}" poster="./media/zone${zone}.webp" autoplay muted playsinline preload="auto" disablepictureinpicture src="./media/zone${zone}.mp4"></video>` : image('zone' + zone, zones[zone], 'backdrop')}
@@ -74,11 +77,12 @@ export function results(p, r, animated) {
     ${b('again', svg('replay') + 'もういちど ほえる', 'replay', `aria-label="${actor(p.gear, p.hero, equipped(p, p.hero)).name}が もういちど ほえる"`)}
   </section>
   <div class="rewards">
-    <div class="prize-copy"><h2>${r.mixDay ? '<span>おまかせ</span>　' : r.manual ? `<span>${shortUnit(r.step)}</span>　` : ''}<span>ごほうび ゲット！</span></h2>
+    <div class="prize-copy"><h2>${r.drill ? '<span>ふくしゅう</span>　' : r.mixDay ? '<span>おまかせ</span>　' : r.manual ? `<span>${shortUnit(r.step)}</span>　` : ''}<span>ごほうび ゲット！</span></h2>
     <div class="gain">${gains.map(item => `<b>${item}</b>`).join('')}</div><p>${praise}</p></div>
     <nav class="actions play-more" aria-label="つぎは どうする？">
       ${b('home', svg('home') + 'ホームへ', 'result-home', 'aria-label="ホームへ もどる"')}
-      ${b('repeat', 'もう５もん' + svg('next'), 'primary', repeat ? `aria-label="${shortUnit(r.step)}を もう５もん"` : r.mixDay ? 'aria-label="おまかせを もう５もん"' : '')}
+      ${backToReview ? b('review', 'ふくしゅうへ' + svg('next'), 'primary') :
+        b('repeat', 'もう５もん' + svg('next'), 'primary', r.drill ? 'aria-label="ふくしゅうを もう５もん"' : repeat ? `aria-label="${shortUnit(r.step)}を もう５もん"` : r.mixDay ? 'aria-label="おまかせを もう５もん"' : '')}
       ${p.queue.length ? b('hangar', pass + 'ガチャへ', 'secondary') : b('book', 'ずかんへ', 'secondary')}
       ${b(trainees.length ? 'growth-' + trainees[0] : 'growth-rex', core + 'そだてる', 'secondary')}
       ${unitButton()}

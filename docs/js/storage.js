@@ -3,6 +3,7 @@ import { clears, isClear, newPlayer, level, route } from './session.js';
 import { goals, regionOf, regions, roster } from './islands.js';
 import { guide } from './hints.js';
 import { localDay, schoolLimit } from './calendar.js';
+import { sameProblem, validScope } from './study.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -22,6 +23,40 @@ function validMix(date, cap, manual, problems) {
     return day(date) && localDay(new Date(date + 'T12:00:00')) === date && !manual && cap <= schoolLimit(date) &&
         problems.length === 5 && problems.every(q => q.step <= cap) && new Set(problems.map(expression)).size === 5;
 }
+function validStudy(study) {
+    if (!Array.isArray(study.scores) || study.scores.length !== levels.length ||
+        !study.scores.every(s => int(s.total) && int(s.correct, s.total) && int(s.solo, s.correct)) ||
+        !Array.isArray(study.mistakes))
+        return false;
+    const seen = new Set(), remaining = study.scores.map(s => s.total - s.correct);
+    for (const m of study.mistakes) {
+        if (!validProblem(m.problem) || !bool(m.solved) || !int(m.count, remaining[m.problem.step], 1) ||
+            (m.day !== undefined && !day(m.day)) ||
+            (m.guess !== undefined && (!int(m.guess, 999) || m.guess === answer(m.problem))))
+            return false;
+        const key = m.problem.step + ' ' + expression(m.problem);
+        if (seen.has(key))
+            return false;
+        seen.add(key);
+        remaining[m.problem.step] -= m.count;
+    }
+    return remaining.every(n => n === 0);
+}
+function validDrill(m, questions) {
+    if (m.drill === undefined)
+        return true;
+    if (m.manual || m.mixDay !== undefined || questions.length !== 5 || new Set(questions.map(expression)).size !== 5)
+        return false;
+    if (m.drill === 'unit')
+        return questions.every(q => q.step === m.step);
+    if (m.drill !== 'mistakes') {
+        if (!validScope(m.drill))
+            return false;
+        if (m.drill.step !== -1)
+            return m.drill.step === m.step && questions.every(q => q.step === m.step);
+    }
+    return Math.max(...questions.map(q => q.step)) === m.step;
+}
 function validRun(m) {
     if (!int(m.id) || !validStep(m.step) || !int(m.slot, goals.length - 1) || !validExercise(m.current) ||
         !int(m.results.length, 5) || !m.results.every(result) || !int(m.tasks.length, 5, 4) ||
@@ -30,9 +65,11 @@ function validRun(m) {
         return false;
     if (m.mixDay !== undefined && !validMix(m.mixDay, m.step, m.manual, m.tasks))
         return false;
+    if (!validDrill(m, m.tasks))
+        return false;
     const idx = m.results.length - Number(!!m.current.outcome);
-    return idx >= 0 && idx < m.tasks.length && expression(m.tasks[idx]) === expression(m.current.problem) &&
-        m.tasks.length === (m.mixDay || idx === 4 ? 5 : 4) && m.results.every((r, i) => expression(m.tasks[i]) === expression(r.problem)) &&
+    return idx >= 0 && idx < m.tasks.length && sameProblem(m.tasks[idx], m.current.problem) &&
+        m.tasks.length === (m.mixDay || m.drill || idx === 4 ? 5 : 4) && m.results.every((r, i) => sameProblem(m.tasks[i], r.problem)) &&
         (!m.manual || m.tasks.every(q => q.step === m.step));
 }
 export function parse(raw) {
@@ -46,6 +83,10 @@ export function parse(raw) {
             return;
         const v = p.settings;
         if (p.mixClears !== undefined && !int(p.mixClears))
+            return;
+        if (p.drillClears !== undefined && !int(p.drillClears))
+            return;
+        if (p.study !== undefined && !validStudy(p.study))
             return;
         if (v.sequence !== undefined && (!bool(v.sequence) || v.sequence && v.fixed !== -1))
             return;
@@ -98,7 +139,11 @@ export function parse(raw) {
             return;
         if (p.reports.filter(r => r.mixDay !== undefined).length > (p.mixClears ?? 0))
             return;
+        if (p.reports.filter(r => r.drill !== undefined).length > (p.drillClears ?? 0))
+            return;
         for (const r of p.reports) {
+            if (!validDrill(r, r.results.map(x => x.problem)))
+                return;
             if (r.mixDay !== undefined && !validMix(r.mixDay, r.step, r.manual, r.results.map(x => x.problem)))
                 return;
             if (r.trained && (!Array.isArray(r.trained) || r.trained.length > 2 ||
@@ -108,7 +153,7 @@ export function parse(raw) {
         if (!p.reviews.every(r => int(r.age) && validProblem(r.problem) && (r.wrong === undefined || int(r.wrong, 2)) &&
             (r.priority === 'help' || r.priority === 'model')))
             return;
-        if (!Array.isArray(p.paused) || p.paused.filter(m => !m.mixDay).length > levels.length + 1 || p.paused.some(m => !validRun(m) || isClear(m)))
+        if (!Array.isArray(p.paused) || p.paused.filter(m => !m.mixDay && !m.drill).length > levels.length + 1 || p.paused.some(m => !validRun(m) || isClear(m)))
             return;
         if (p.active && !validRun(p.active))
             return;

@@ -1,6 +1,6 @@
 import {readdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const files=['index.html','app.webmanifest','world.css','practice.css','missions.css','rarity.css','child.css',
+const files=['index.html','app.webmanifest','world.css','practice.css','missions.css','rarity.css','child.css','review.css',
   'icon-192.png','icon-512.png','icon-180.png',
   ...readdirSync('docs/js').filter(n=>n.endsWith('.js')).map(n=>'js/'+n),
   ...readdirSync('docs/media').filter(n=>/\.(webp|mp4|webm|mp3)$/.test(n)).map(n=>'media/'+n)

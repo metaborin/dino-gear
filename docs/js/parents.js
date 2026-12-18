@@ -2,12 +2,21 @@ import { equation, levels } from './math.js';
 import { forms, goals, grades, members, rarities, rarity, regions, roster, zones } from './islands.js';
 import { dateLabel, localDay, schoolLimit, schoolPlan } from './calendar.js';
 import { mixPlan } from './adaptive.js';
+import { recordLinks } from './records.js';
+import { studyOf } from './study.js';
 import { byDate, clears, focus, isClear, nextReview, stats } from './session.js';
 import { suggestion } from './hints.js';
 import { button as b, image, pad, statusBar, svg } from './ui.js';
 function detail(results) {
     const rows = results.map((r, i) => `<li><span>${i + 1}問目</span><b>${equation(r.problem)}</b><span>${{ self: '自分で', help: r.wrong ? '解き直して正解' : '手助けあり', model: '見本を見た' }[r.outcome]}</span></li>`).join('');
     return `<ol class="answers-list">${rows}</ol>`;
+}
+function reviewLabel(drill, step) {
+    if (drill === 'unit')
+        return '復習　' + levels[step][1];
+    const title = typeof drill === 'object' && drill.show === 'solved' ? '正解済みの問題' : '間違えた問題';
+    const unit = typeof drill === 'object' && drill.step >= 0 ? levels[drill.step][1] + '　' : '';
+    return '復習　' + unit + title;
 }
 const levelLabel = (step) => levels[step][0] + '　' + levels[step][1];
 function selectLevel(id, selected, label, max, auto = false) {
@@ -53,7 +62,7 @@ export function parents(p, cache, previewId, previewTier) {
     const where = review ?? latest?.results[4].problem;
     const counts = latest ? stats(latest.results) : [0, 0, 0];
     const log = reports.map((r, i) => `<details ${i === 0 ? 'open' : ''}>
-     <summary>${r.day}　${r.mixDay ? 'おまかせ' : (r.manual ? '単元別　' : '') + levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
+     <summary>${r.day}　${r.drill ? reviewLabel(r.drill, r.step) : r.mixDay ? 'おまかせ' : (r.manual ? '単元別　' : '') + levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
      <p>ミッション ${pad(r.slot + 1)}　${goals[r.slot][0]}　${r.ticket && r.core ? 'ガチャ券とコアを獲得' : r.ticket ? 'ガチャ券を獲得' : r.core ? 'コアを獲得' : '記録済み'}</p>
      ${detail(r.results)}
     </details>`).join('');
@@ -64,8 +73,9 @@ export function parents(p, cache, previewId, previewTier) {
     </nav>
     <section id="progress">
      <h2>学習記録</h2>
+     ${recordLinks(studyOf(p))}
      <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
-     ${pending.map(m => `<div class="in-progress"><h3>途中　${m.mixDay ? 'おまかせ　' + dateLabel(m.mixDay) + '開始' : (m.manual ? '単元別　' : '通常　') + levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem, false)} です。</p></div>`).join('')}
+     ${pending.map(m => `<div class="in-progress"><h3>途中　${m.drill ? reviewLabel(m.drill, m.step) : m.mixDay ? 'おまかせ　' + dateLabel(m.mixDay) + '開始' : (m.manual ? '単元別　' : '通常　') + levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem, false)} です。</p></div>`).join('')}
      ${latest ? `<h3>直近の５問　${latest.day}</h3>
        <div class="stats">${['自分で', '手助けあり', '見本を見た'].map((x, i) => `<div><span>${x}</span><strong>${counts[i]}<small> 問</small></strong></div>`).join('')}</div>
        <p>「自分で」はヒントなしで１回目に正解した問題です。「手助けあり」にはヒントを使った問題と、解き直して正解した問題が含まれます。「見本を見た」は完成した式を確認した問題です。</p>` : '<p>１回５問を終えると、式ごとの記録がここに残ります。</p>'}
@@ -84,7 +94,7 @@ export function parents(p, cache, previewId, previewTier) {
      </div>
      ${v.sequence ? '<p>「順番に練習」では、最後の１問を含めて２～５問目のうち３問以上を自分で解けた回が２回続くと次へ進みます。</p>' : ''}
      <p>「つづきから」は中断した問題を開きます。「おまかせ」は途中の問題を残し、今日の範囲で新しい５問を始めます。通常モードで単元を固定していても、このボタンでは日付に合わせて出題します。上限を変えても開始済みの５問は変わりません。</p>
-     <p>「もんだいを えらぶ」では上限内の１単元を指定したり、以前の「おまかせ」の続きを選んだりできます。「おまかせ」や単元別の成績は「順番に練習」の進級に影響しません。</p>
+     <p>「もんだいを えらぶ」では上限内の１単元を指定したり、以前の「おまかせ」の続きを選んだりできます。「ふくしゅう」では、上限内で間違えた式や練習した単元を選べます。「おまかせ」、単元別、復習の成績は「順番に練習」の進級に影響しません。</p>
     </section>
     <section id="effects">
      <h2>音と演出</h2>
@@ -120,7 +130,7 @@ export function parents(p, cache, previewId, previewTier) {
     </section>
     <section id="data">
      <h2>ごほうびと保存</h2>
-     <p>通常モードでも単元別でも、５問を終えるたびにガチャ券１枚とレックスのコア１個が手に入ります。同じ日に何回でも受け取れます。ヒントや見本を使っても同じです。図鑑の１問復習は対象外です。課金や広告はありません。</p>
+     <p>通常モード、単元別、復習のどれでも、５問を終えるたびにガチャ券１枚とレックスのコア１個が手に入ります。同じ日に何回でも受け取れます。ヒントや見本を使っても同じです。図鑑の１問復習は対象外です。課金や広告はありません。</p>
      <p>５問目の時点で主役と「おとも」の仲間も専用コアを各１個受け取ります。同じ仲間が兼任するときは１個です。「おとも」で参加した回数が３回で銀、６回で金のカード枠になります。これまでの参加日数はそのまま回数に引き継ぎます。</p>
      <p>ガチャでは６つの地域から好きな場所を選べます。仲間は各６体、合計36体です。通常はノーマル56％（２体が各28％）、レア30％（２体が各15％）、スーパーレア10％（１体）、レジェンド４％（１体）です。レア度によって開封時の映像と音が変わります。育成に必要なコア数は同じです。</p>
      <p>同じ仲間が出ると、その仲間のコアが２個増えます。最初の出会いの式や装備も残ります。重複が続けて２回出た次は、まだそろっていない地域を選び、未入手の仲間だけに絞って同じ比率で抽選します。残り１体なら必ず出ます。全員がそろうと、選んだ地域の誰かに毎回コアが２個入ります。</p>

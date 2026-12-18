@@ -3,20 +3,22 @@ import {reading} from './math.js';
 import {localDay} from './calendar.js';
 import {
   advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level,
-  equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startMix, startUnit, submit, trainee, typeNumber, wear, type Exercise
+  equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
 import {Notebook,key} from './storage.js';
 import {guide} from './hints.js';
 import {detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team} from './base.js';
 import {practiceView, lessonVoice, type Lesson} from './practice.js';
-import {units} from './modes.js';
+import {reviewHub,units} from './modes.js';
+import {defaultFilter,records} from './records.js';
+import {studyOf} from './study.js';
 import {helpVoice,howto} from './path.js';
 import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
 import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops, type Film} from './cinema.js';
 
-type Screen='help'|'units'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
+type Screen='help'|'units'|'records'|'review'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
 const stage=document.querySelector<HTMLElement>('#stage')!;
 const notice=document.querySelector<HTMLElement>('#storage')!;
 const toast=document.querySelector<HTMLElement>('#toast')!;
@@ -27,6 +29,7 @@ let screen: Screen='home', selected=0, region=0, gear=0;
 let fromBook=false,previewId=Math.max(0,p.hero),previewTier=0,trainingId=-1;
 let trial: Exercise | undefined;
 let reunion=false,crewFilter=-1;
+let filters=defaultFilter();
 let spoken=false,walking=false;
 let modelStep:number|null=null;
 let modelTimer=0, toastTimer=0, lockUntil=0, hintGuard=0;
@@ -86,12 +89,14 @@ function render(focusAction='',placed=false) {
   release(); warning();
   const moving=motion(p.settings);
   document.documentElement.classList.toggle('reduced',!moving);
-  stage.className=screen==='lesson'?'lesson':screen==='parent'||screen==='confirm'?'parent':'world';
+  stage.className=screen==='lesson'?'lesson':screen==='parent'||screen==='confirm'||screen==='records'?'parent':'world';
   stage.dataset.view=screen;
   let view='';
   switch (screen) {
     case 'home': view=home(p,moving);break;
     case 'units': view=units(p);break;
+    case 'records': view=records(p,filters);break;
+    case 'review': view=reviewHub(p);break;
     case 'help': view=howto(p);break;
     case 'lesson': view=practiceView(p,lesson());break;
     case 'result': view=results(p,p.reports[0],moving);break;
@@ -270,6 +275,17 @@ function playEvolution(queue:number[]) {
   const i=queue.shift()!;
   showFilm('equip',trainingId<0?i:trainingId,p.settings,()=>playEvolution(queue),false,trainingId<0?0:i);
 }
+function beginReview(mode:string,item?:string) {
+  if(mode==='mistakes')return startDrill(p,'mistakes');
+  if(mode==='list'&&screen==='records'&&filters.tab==='errors'){
+    return startDrill(p,{step:filters.step,show:filters.show});
+  }
+  if(mode==='unit')return startDrill(p,'unit',Number(item));
+  if(mode==='item'){
+    const index=Number(item),miss=studyOf(p).mistakes[index];
+    if(miss)return startDrill(p,'unit',miss.problem.step,Math.random,index);
+  }
+}
 function handle(action:string,keyboard=false) {
   if (playing()||!fresh()) return;
   if (screen==='lesson') return solve(action,keyboard);
@@ -279,7 +295,23 @@ function handle(action:string,keyboard=false) {
       if (screen==='help'&&!readAloud(helpVoice(p),p.settings))
         showToast(p.settings.volume?'えを みながら よんでね。':'おとが ０に なっているよ。');
       break;
-    case 'home': case 'rest': case 'help': case 'units': case 'parent': case 'confirm': go(cmd);break;
+    case 'home': case 'rest': case 'help': case 'units': case 'review': case 'parent': case 'confirm': go(cmd);break;
+    case 'records':
+      if(arg!=='scores'&&arg!=='errors')return;
+      filters={...defaultFilter(),tab:arg,step:item===undefined?-1:Number(item)};
+      go('records');break;
+    case 'showmiss':
+      if(screen!=='records'||(arg!=='open'&&arg!=='all'&&arg!=='solved'))return;
+      filters.show=arg;filters.page=0;
+      render(keyboard?action:'');
+      live.textContent=stage.querySelector('.error-tabs [aria-pressed=true]')?.textContent??'';
+      break;
+    case 'misspage':
+      if(screen!=='records'||!Number.isInteger(Number(arg))||Number(arg)<0)return;
+      filters.page=Number(arg);render();
+      document.getElementById('error-list')?.focus({preventScroll:true});
+      document.getElementById('error-list')?.scrollIntoView();
+      break;
     case 'sound':
       p.settings.sound=!p.settings.sound || !p.settings.volume;
       silence();
@@ -321,9 +353,10 @@ function handle(action:string,keyboard=false) {
       moveLock();
       break;
     }
-    case 'start': case 'unit': case 'repeat': case 'mix': case 'resume': {
+    case 'start': case 'unit': case 'repeat': case 'mix': case 'resume': case 'drill': {
       const route=arg==='normal'?-1:Number(arg);
-      const m=cmd==='unit'?startUnit(p,route):
+      const m=cmd==='drill'?beginReview(arg,item):
+        cmd==='unit'?startUnit(p,route):
         cmd==='mix'?startMix(p):
         cmd==='resume'?resume(p,Number(arg)):
         cmd==='repeat'?repeatSet(p):start(p);
@@ -443,7 +476,7 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
+  const guarded=['drill','mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
     void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);
@@ -458,7 +491,7 @@ document.addEventListener('keydown',e=>{
   if (playing()) return;
   const focused=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (e.key==='Escape') {
-    const back=screen==='lesson'?(trial?'galleryBack':'pause'):screen==='confirm'?'parent':screen==='team'?'growthBack':screen==='card'||(screen==='heroes'&&fromBook)?'gallery':'home';
+    const back=screen==='lesson'?(trial?'galleryBack':'pause'):(screen==='confirm'||screen==='records')?'parent':screen==='team'?'growthBack':screen==='card'||(screen==='heroes'&&fromBook)?'gallery':'home';
     if (screen!=='home') dispatch(back,true);
     return;
   }
@@ -481,8 +514,13 @@ stage.addEventListener('input', e=>{
   if (screen==='parent' && el.id==='volume') document.getElementById('volume-label')!.textContent=el.value+'%';
 });
 stage.addEventListener('change',e=>{
-  if (screen!=='parent'||!fresh()) return;
   const el=e.target as HTMLInputElement|HTMLSelectElement;
+  if(screen==='records'&&el.id==='error-topic'&&fresh()){
+    filters.step=Number(el.value);filters.page=0;
+    redrawInPlace(el.id);
+    return;
+  }
+  if (screen!=='parent'||!fresh()) return;
   const value=Number(el.value),s=p.settings;
   switch (el.id) {
     case 'buddy': if (roster[value]) previewId=value;return;

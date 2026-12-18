@@ -47,6 +47,7 @@ const icons={
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
   bolt:'<path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor"/>',
   home:'<path d="m3 11 9-8 9 8m-16-1v10h5v-6h4v6h5V10"/>',
+  chart:'<path d="M3 3v18h18M7 16v-4m5 4V5m5 11V9" />',
   replay:'<path d="M4 10a8 8 0 1 1 0 5M3 4v6h6"/>',
   play:'<path d="M7 4v16l13-8Z" fill="currentColor"/>'
 } as const;

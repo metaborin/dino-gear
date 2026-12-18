@@ -5,6 +5,7 @@ import {
 
 import {localDay,schoolLimit} from './calendar.js';
 import {mixPlan,mixQuestions,mixReview} from './adaptive.js';
+import {drillQuestions,recordAttempt,sameProblem,type Drill,type Study} from './study.js';
 export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
@@ -18,12 +19,12 @@ export type Exercise = {
 };
 export type Mission = {
   id: number; slot: number; step: number; intro: boolean; gentle: boolean;
-  tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean; mixDay?: string;
+  tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean; mixDay?: string; drill?: Drill;
 };
 export type Review = { problem: Problem; priority: 'help' | 'model'; age: number; wrong?: number };
 export type Report = {
   id: number; day: string; slot: number; step: number; results: Result[];
-  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean; mixDay?: string;
+  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean; mixDay?: string; drill?: Drill;
 };
 export type Ticket = { day: string; problem: Problem };
 export type Card = Ticket & {
@@ -32,7 +33,7 @@ export type Card = Ticket & {
   power: number; used: number; gear: number;
 };
 export type Player = {
-  version: 3; revision: number; nextId: number; mixClears?: number;
+  version: 3; revision: number; nextId: number; mixClears?: number; drillClears?: number; study?: Study;
   power: number; repeats: number; paused: Mission[]; habitat?: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
   reviews: Review[]; reports: Report[]; active?: Mission;
@@ -48,7 +49,7 @@ export function newPlayer(): Player {
   };
 }
 
-export const clears=(p:Player)=>(p.mixClears??0)+p.visits.reduce((a,b)=>a+b,0);
+export const clears=(p:Player)=>(p.mixClears??0)+(p.drillClears??0)+p.visits.reduce((a,b)=>a+b,0);
 export const nextSlot=(p:Player)=>((p.reports[0]?.slot??-1)+1)%goals.length;
 export const level=(unit:Player|Card)=>Math.min(2,Math.floor(unit.used/3));
 export const stars=(unit:Player|Card)=>Math.max(0,unit.used-6);
@@ -100,12 +101,12 @@ export function exercise(problem: Problem, random: Random = Math.random): Exerci
 }
 // A standard mission and each chosen topic have their own resume point.
 // A switch parks even a partially entered answer. A completed round is already saved.
-export const route=(m:Mission)=>m.mixDay?-2-m.id:m.manual?m.step:-1;
+export const route=(m:Mission)=>m.mixDay||m.drill?-2-m.id:m.manual?m.step:-1;
 export function unfinished(p:Player,unit:number) {
   return [p.active,...p.paused].find(m=>m&&!isClear(m)&&route(m)===unit);
 }
 const passed=(r:Result[])=>r[4].outcome==='self' && r.slice(1).filter(x=>x.outcome==='self').length>=3;
-const recent=(p:Player,step:number)=>p.reports.find(r=>!r.mixDay&&r.step===step);
+const recent=(p:Player,step:number)=>p.reports.find(r=>!r.mixDay&&!r.drill&&r.step===step);
 function prepare(p:Player,unit:number,random:Random):Mission {
   const manual=unit>=0, step=manual?unit:focus(p);
   const intro=step===5 && !p.visits[step];
@@ -150,6 +151,16 @@ export function startMix(p:Player,day=localDay(),random:Random=Math.random) {
   return activate(p,{id:p.nextId++,slot:nextSlot(p),step,intro:false,gentle,mixDay:day,
     tasks,results:[],current:exercise(tasks[0],random)});
 }
+// A drill is its own resumable mission. It never consumes a paused normal
+// set, or creates an artificial pass on the sequential learning path.
+export function startDrill(p:Player,kind:Drill,unit=-1,random:Random=Math.random,index?:number) {
+  const tasks=drillQuestions(p,kind,unit,random,index);
+  if(!tasks)return;
+  const step=kind==='unit'?unit:Math.max(...tasks.map(q=>q.step));
+  return activate(p,{id:p.nextId++,slot:nextSlot(p),step,intro:false,gentle:false,
+    drill:kind,tasks,results:[],current:exercise(tasks[0],random)});
+}
+
 export function startUnit(p:Player,unit:number,random:Random=Math.random,day=localDay()) {
   if (!Number.isInteger(unit)||unit<-1||unit>=levels.length) return;
   const saved=unfinished(p,unit);
@@ -165,6 +176,7 @@ export function start(p:Player,day=localDay(),random:Random=Math.random) {
 export function repeatSet(p:Player,day=localDay(),random:Random=Math.random) {
   const last=p.reports[0];
   if (p.active)return p.active;
+  if (last?.drill)return startDrill(p,last.drill,last.step,random);
   if (last?.mixDay) return startMix(p,day,random);
   const unit=last?.manual&&last.step<=p.settings.limit?last.step:-1;
   return startUnit(p,unit,random,day)!;
@@ -196,8 +208,10 @@ export function check(ex: Exercise, showModel=false): Outcome | undefined {
 // finishing this set. Only an independent success retires the exact problem.
 function remember(p:Player,id:number,result:Result) {
   const {problem,outcome}=result;
-  const key=expression(problem);
-  const index=p.reviews.findIndex(r=>expression(r.problem)===key);
+  // A different set may have cleared this miss while the first attempt
+  // was paused on its hint. Finishing that old retry must not reopen it.
+  if(result.wrong&&p.study?.mistakes.some(m=>m.solved&&sameProblem(m.problem,problem)))return;
+  const index=p.reviews.findIndex(r=>sameProblem(r.problem,problem));
   const prior=index<0?undefined:p.reviews.splice(index,1)[0];
   if(outcome==='self')return;
   const wrong=Math.max(result.wrong??0,prior?.wrong??0);
@@ -206,6 +220,10 @@ function remember(p:Player,id:number,result:Result) {
 function updateProgress(p: Player, mission: Mission) {
   // Partial sets from the old app queued their reviews only at completion.
   for(const result of mission.results)if(result.wrong===undefined)remember(p,mission.id,result);
+  if(mission.drill) {
+    p.drillClears=(p.drillClears??0)+1;
+    return;
+  }
   if (mission.mixDay) {
     // One mixed set is not a completed exercise in its highest available unit.
     p.mixClears=(p.mixClears??0)+1;
@@ -226,7 +244,7 @@ export function memory(results: Result[]): Problem {
 function closeMission(p: Player, m: Mission, day: string): Report {
   const first=!p.days.includes(day);
   const report:Report={id:m.id,day,step:m.step,slot:m.slot,results:m.results,ally:p.ally,
-    first,ticket:true,core:true,...(m.manual?{manual:true}:{}),...(m.mixDay?{mixDay:m.mixDay}:{})};
+    first,ticket:true,core:true,...(m.manual?{manual:true}:{}),...(m.mixDay?{mixDay:m.mixDay}:{}),...(m.drill?{drill:m.drill}:{})};
   updateProgress(p,m);
   if (first) p.days.push(day);
   p.queue.push({day,problem:memory(m.results)});
@@ -248,6 +266,7 @@ function closeMission(p: Player, m: Mission, day: string): Report {
 export function submit(p: Player, missionId: number, index: number, showModel=false, day=localDay()) {
   const m=p.active;
   if (!m || m.id!==missionId || m.results.length!==index || isClear(m)) return;
+  recordAttempt(p,m.current,day,showModel);
   const before=m.current.wrong;
   const outcome=check(m.current,showModel);
   const {problem,wrong}=m.current;
@@ -268,7 +287,7 @@ export function advance(p: Player, random: Random = Math.random) {
     delete p.active;
     return;
   }
-  if (m.results.length===4 && !m.mixDay) {
+  if (m.results.length===4 && !m.mixDay && !m.drill) {
     const near=m.results.slice(1).find(r=>r.outcome!=='self')?.problem;
     m.tasks.push(choose(m.step,m.tasks,random,m.gentle,m.intro,near,recent(p,m.step)?.results));
   }
