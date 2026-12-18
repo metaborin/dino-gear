@@ -431,7 +431,8 @@ function refreshPeriod(focus = '', control = '') {
         const dates = stage.querySelector('.compare-dates')?.innerText ?? '';
         const overview = stage.querySelector('#compare-overview')?.innerText ?? '';
         const byUnit = stage.querySelector('.compare-units') ? '単元ごとの比較　' + measures[filters.period.measure] : '';
-        live.textContent = [dates, overview, byUnit].filter(Boolean).join('。');
+        const lead = stage.querySelector('.advice-reason')?.innerText;
+        live.textContent = [dates, lead, overview, byUnit].filter(Boolean).join('。');
         return;
     }
     const summary = Array.from(stage.querySelectorAll('.period-summary>div'), item => Array.from(item.children, el => el.textContent).join('　')).join('。');
@@ -457,6 +458,16 @@ function handle(action, keyboard = false) {
         case 'parent':
         case 'confirm':
             go(cmd);
+            break;
+        case 'advice':
+            if (screen !== 'parent')
+                return;
+            filters = { ...defaultFilter(), tab: 'daily' };
+            filters.period.compare = true;
+            go('records');
+            if (keyboard)
+                stage.querySelector('[data-go="period-week"]')?.focus({ preventScroll: true });
+            stage.querySelector('.period-head')?.scrollIntoView();
             break;
         case 'records':
             if (arg !== 'scores' && arg !== 'errors' && arg !== 'trend' && arg !== 'daily')

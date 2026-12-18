@@ -1,3 +1,5 @@
+import { reviewPlan } from './advice.js';
+import { advicePanel, drillButton } from './adviceView.js';
 import { comparePeriods, deltaLabel, difference, measureKeys, measureLabel, measures, measureValue, scaleFor } from './compare.js';
 import { shortUnit } from './modes.js';
 import { button as b, svg } from './ui.js';
@@ -44,13 +46,14 @@ function bars(pair, key, scale) {
     };
     return `<div class="paired-bars">${row(pair.before, true)}${row(pair.after, false)}</div>`;
 }
-function changes(pair) {
+function changes(pair, manual = false) {
     const { before, after, step } = pair;
     const title = topic(step);
     if (!before.score.total && !after.score.total) {
         const reason = before.partial || after.partial ? '比較できる解答の内訳がありません。' : 'どちらの期間にも解答の記録がありません。';
         return `<div id="compare-overview" class="record-empty"><b>${step < 0 ? '' : '「' + title + '」は'}${reason}</b>
-      <p>両方の期間に１問以上の解答があると、正答率の変化を比較できます。</p></div>`;
+      <p>両方の期間に１問以上の解答があると、正答率の変化を比較できます。復習アドバイスは単元ごとに５問を目安にしています。</p>
+      ${manual ? drillButton(step) : ''}</div>`;
     }
     const missing = !before.score.total ? '前の期間' : !after.score.total ? '今回の期間' : '';
     const incomplete = (before.partial && !before.score.total) || (after.partial && !after.score.total);
@@ -90,11 +93,12 @@ function byUnit(c, key, step) {
     <div class="measure-tabs" role="group" aria-label="単元ごとに比べる項目">${tabs}</div>
     <ul aria-label="単元ごとの${measures[key]}の比較">${rows}</ul></div>`;
 }
-export function comparisonView(log, f, step, today, archive) {
+export function comparisonView(log, f, step, today, archive, allowed) {
     const c = comparePeriods(log, f, today);
     if (!c)
         return '<p id="compare-overview" class="record-empty">直前の期間を表示できません。開始日を後にしてください。</p>';
     const pair = step < 0 ? c.all : c.units[step];
+    const plan = reviewPlan(c, step, allowed);
     const notes = [
         c.before.legacy || c.after.legacy ? '更新前の記録は５問を終えた日で集計しています。' : '',
         c.before.partial || c.after.partial ? '一部の履歴が残っていないため、確認できた記録だけの参考値です。内訳がない場合は「—」と表示します。' : '',
@@ -103,7 +107,8 @@ export function comparisonView(log, f, step, today, archive) {
     return `<div class="period-comparison">
     ${dateBand(c, f.span)}
     ${notes ? `<p class="archive-note">${notes}</p>` : ''}
-    ${changes(pair)}
+    ${advicePanel(plan, !!allowed)}
+    ${changes(pair, step >= 0 && !!allowed?.(step))}
     ${c.studied.length ? `<p class="compare-guide">「正答率」はヒントを使った初回正解も含みます。「ヒントなし」は全解答のうちヒントを見ずに１回目で正解した割合です。１日平均は学習しなかった日も含みます。差は端数を丸める前に計算します。</p>` : ''}
     ${byUnit(c, f.measure, step)}
   </div>`;

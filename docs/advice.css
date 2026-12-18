@@ -1,0 +1,76 @@
+/* A weekly preview on the family page and a plan for the selected period. */
+.family-advice{margin:1.15em 0;padding:15px 18px 4px;border-radius:15px;border:1px solid #a7cbd9;
+ background:#f3f9fc;color:#193c56;font-size:15px;line-height:1.62;font-variant-numeric:tabular-nums}
+.advice-heading,.advice-title,.family .advice-heading h3,.advice-gains b{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px}
+.advice-heading{justify-content:space-between;margin-bottom:10px}
+.weekly-advice .advice-heading{gap:3px 8px}
+.family .advice-heading h3{font-size:19px;margin:0;color:#103f61;gap:.4em;line-height:1.4}
+.advice-heading .icon{color:#126590}
+.advice-heading small{font-weight:700;font-size:13px;color:#335c73}
+.advice-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 20px;padding:9px 0 14px}
+.advice-choice:has(.advice-reason:only-child){grid-template-columns:minmax(0,1fr)}
+.advice-reason{min-width:0}
+.advice-title strong{font-size:18px;line-height:1.45;color:#102f46}
+.advice-tag{padding:.22em .63em;border-radius:6px;font-size:13px;line-height:1.45;
+ font-weight:750;display:inline-block;background:#ddebf9;color:#164f7d}
+.advice-tag.priority{background:#ffedc9;color:#854804}
+.family .advice-reason p{margin:.45em 0 0}
+.advice-drop{display:block;margin-bottom:.2em;font-weight:650}
+.advice-values{display:inline-flex;flex-wrap:wrap;vertical-align:top;max-width:100%;font-variant-numeric:tabular-nums}
+.advice-values>span{white-space:nowrap}
+.family .advice-prompt{font-size:14px;color:#305776}
+.advice-prompt b{color:#274e6a;margin-right:.6em;white-space:nowrap}
+.family .record-empty .advice-go{margin-top:12px}
+.family .study-go.advice-go{background:#075989;border-color:#07517a;gap:.5em;min-height:47px}
+.advice-gains{display:flex;align-items:center;gap:6px 18px;padding:11px 13px;background:#def4ec;
+ color:#025c50;border-radius:10px;margin-bottom:7px}
+.advice-gains b{font-size:14px;line-height:1.4;flex-shrink:0;gap:.36em}
+.advice-gains>div{flex:1;min-width:0}
+.advice-gains ul{padding:0;margin:0;list-style:none;display:grid;gap:4px}
+.advice-gains li{display:flex;align-items:baseline;gap:1px 12px;flex-wrap:wrap;line-height:1.55;font-size:14px}
+.advice-gains strong{font-size:15px}
+.advice-gains span{font-weight:600}
+.family .family-advice details{border:0;border-top:1px solid #cbdfe8}
+.family .family-advice summary{font-size:14px;padding:.7em .1em;color:#124d73;line-height:1.55;min-height:44px}
+.family .family-advice summary:hover{text-decoration:underline;text-underline-offset:3px}
+.family .family-advice .more-gains{border-top:0}
+.family .more-gains summary{color:#035e53;padding-bottom:.5em}
+.other-advice .advice-choice+.advice-choice{border-top:1px solid #d3e3eb;padding-top:15px}
+.family .other-advice .advice-reason p{color:#24485f}
+.family .advice-rule p,.family .advice-limit{font-size:14px;color:#3c5f74;margin:.15em 0 .75em}
+.weekly-advice{padding-bottom:6px}
+.weekly-advice .advice-heading{margin-bottom:3px}
+.weekly-advice .advice-gains{margin-bottom:2px}
+.open-advice{display:flex;width:100%;min-height:44px;justify-content:space-between;padding:.35em 0;
+ font-size:15px;color:#0c517c;border-top:1px solid #cbdfe8;gap:6px;text-underline-offset:3px}
+.weekly-advice .advice-gains+.open-advice{border-top:0}
+@media(hover:hover){
+ .open-advice:hover{text-decoration:underline}
+ .family .study-go.advice-go:hover{background:#054a72}
+}
+@container(max-width:784px){
+ .family-advice{padding:14px 14px 3px}
+ .advice-gains{flex-direction:column;align-items:stretch;gap:6px}
+ .advice-choice{gap:9px 14px}
+}
+@container(max-width:618px){
+ .family-advice{font-size:14px;line-height:1.6;padding:13px 13px 2px}
+ .family .advice-heading h3{font-size:17px}
+ .advice-gains{padding:10px 11px}
+ .advice-gains span,.advice-heading small,.advice-tag,.family .advice-prompt,.family .advice-rule p,.family .advice-limit{font-size:13px}
+ .advice-choice{grid-template-columns:minmax(0,1fr);padding-block:8px 13px}
+ .advice-title strong{font-size:16px}
+ .family .study-go.advice-go{font-size:15px;min-height:45px}
+ .advice-gains ul{gap:7px}
+ .advice-gains li{display:grid;gap:1px}
+ .open-advice{font-size:14px}
+}
+@container(max-width:380px){
+ .family-advice{padding-inline:10px}
+ .family .advice-heading h3{font-size:16px}
+ .advice-heading small,.advice-tag{font-size:12px}
+ .advice-gains span{font-size:12.5px}
+ .advice-gains{padding-inline:9px}
+ .advice-title{gap:5px}
+ .advice-title strong{font-size:15px}
+}

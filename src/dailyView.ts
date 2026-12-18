@@ -178,7 +178,7 @@ export function dailyView(p:Player,study:Study,f:Period,step:number,today=localD
   const undated=total-log.reduce((n,d)=>n+dayScore(d,step).total,0);
   const archive=undated>0?`${topic(step)}の累計${total}問のうち、日付が分からない${undated}問は累計だけに含めています。`:'';
   const choices=levels.map((_,i)=>`<option value="${i}" ${step===i?'selected':''}>${topic(i)}</option>`).join('');
-  const practice=canPractice(p,step,study)?b('drill-unit-'+step,svg('play')+'５問復習','study-go',`aria-label="${topic(step)}を５問復習"`):'';
+  const practice=!f.compare&&canPractice(p,step,study)?b('drill-unit-'+step,svg('play')+'５問復習','study-go',`aria-label="${topic(step)}を５問復習"`):'';
   return `<div class="records-heading period-head"><h2>期間別の記録</h2>${practice}</div>
     ${periods(f.span)}
     ${f.span==='custom'?customDates(bounds(f,today),today):''}
@@ -189,7 +189,7 @@ export function dailyView(p:Player,study:Study,f:Period,step:number,today=localD
        ${b('periodview-compare',svg('compare')+'前の期間と比較','',`aria-pressed="${f.compare}"`)}
      </div>
     </div>
-    ${f.compare?comparisonView(log,f,step,today,archive):dailyContent(periodStats(log,f,step,today),step,f,archive)}
+    ${f.compare?comparisonView(log,f,step,today,archive,i=>canPractice(p,i,study)):dailyContent(periodStats(log,f,step,today),step,f,archive)}
     <details class="record-help"><summary>期間とグラフの見方</summary>
       <p>１週間は今日を含めた７日間です。１か月と３か月は、それぞれ前の月と３か月前の同じ日の翌日から今日までです。同じ日がない月は月末で区切ります。日付指定は両端の日を含みます。</p>
       ${f.compare?`<p>１週間はその前の７日間、１か月と３か月はそれぞれ直前の１か月、３か月と比べます。日付指定は直前の同じ日数と比べます。月によっては日数が異なります。</p>
