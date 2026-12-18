@@ -8,13 +8,14 @@ import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
 import {Notebook,key} from './storage.js';
 import {guide} from './hints.js';
 import {detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team} from './base.js';
-import {practiceView, lessonVoice, message, type Lesson} from './practice.js';
+import {practiceView, lessonVoice, type Lesson} from './practice.js';
 import {units} from './modes.js';
+import {helpVoice,howto} from './path.js';
 import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
 import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops, type Film} from './cinema.js';
 
-type Screen='units'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
+type Screen='help'|'units'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
 const stage=document.querySelector<HTMLElement>('#stage')!;
 const notice=document.querySelector<HTMLElement>('#storage')!;
 const toast=document.querySelector<HTMLElement>('#toast')!;
@@ -25,9 +26,9 @@ let screen: Screen='home', selected=0, region=0, gear=0;
 let fromBook=false,previewId=Math.max(0,p.hero),previewTier=0,trainingId=-1;
 let trial: Exercise | undefined;
 let reunion=false,crewFilter=-1;
-let spoken=false;
+let spoken=false,walking=false;
 let modelStep:number|null=null;
-let modelTimer=0, toastTimer=0, lockUntil=0;
+let modelTimer=0, toastTimer=0, lockUntil=0, hintGuard=0;
 let cache='オフライン用のデータを確認しています。初回は通信が必要です。';
 let serial=0;
 
@@ -35,6 +36,21 @@ function showToast(text:string) {
   clearTimeout(toastTimer);
   toast.textContent=text;
   toastTimer=window.setTimeout(()=>{toast.textContent='';},2600);
+}
+// Confirm a change inside the existing headline without covering the
+// navigation or restarting a dinosaur's animation.
+function confirmTeam(title:string,announcement:string) {
+  const heading=stage.querySelector<HTMLElement>('.mission h2');
+  if(!heading)return;
+  live.textContent=announcement;
+  const saved=Array.from(heading.childNodes);
+  heading.textContent=title;
+  heading.classList.add('confirmed');
+  window.setTimeout(()=>{
+    if(!heading.isConnected)return;
+    heading.replaceChildren(...saved);
+    heading.classList.remove('confirmed');
+  },2600);
 }
 function warning() {
   notice.textContent=book.status==='temporary'?'いまは きろくを ほぞんできません。':
@@ -60,7 +76,7 @@ function lesson(): Lesson {
   const ex=trial??m!.current;
   const index=trial?0:m!.results.length-Number(!!ex.outcome);
   return {
-    ex, index, id:trial?selected:p.ally>=0?p.ally:p.hero, practice:!!trial, spoken, modelStep,
+    ex, index, id:trial?selected:p.ally>=0?p.ally:p.hero, practice:!!trial, spoken, modelStep,walking,
     intro:!trial && ex.problem.op==='は' && !p.visits[ex.problem.step] && index<2
   };
 }
@@ -75,6 +91,7 @@ function render(focusAction='',placed=false) {
   switch (screen) {
     case 'home': view=home(p,moving);break;
     case 'units': view=units(p);break;
+    case 'help': view=howto(p);break;
     case 'lesson': view=practiceView(p,lesson());break;
     case 'result': view=results(p,p.reports[0],moving);break;
     case 'rest': view=rest(p,moving);break;
@@ -91,14 +108,14 @@ function render(focusAction='',placed=false) {
     const {left,top,width,height}=el.getBoundingClientRect();
     return {x:left+width/2, y:top+height/2};
   };
-  const oldBox=Array.from(stage.querySelectorAll('.tenbox i'),e=>e.className);
+  const oldBox=Array.from(stage.querySelectorAll('.tenbox i'),e=>e.classList[0]);
   const source=moving && screen==='lesson'?stage.querySelector('.loose i:last-child'):null;
   const from=source && location(source);
   discardLoops();
   stage.innerHTML=view;
   if (oldBox.length && screen==='lesson' && moving) {
     const cells=Array.from(stage.querySelectorAll<HTMLElement>('.tenbox i'));
-    const changes=cells.filter((e,i)=>e.className!==oldBox[i]);
+    const changes=cells.filter((e,i)=>e.classList[0]!==oldBox[i]);
     if (changes.length===1) {
       const cell=changes[0], target=location(cell);
       if (cell.classList.contains('gem') && from) {
@@ -125,8 +142,8 @@ function render(focusAction='',placed=false) {
 function moveLock(ms=280) {lockUntil=performance.now()+ms;}
 function go(to: Screen,placed=false) {
   screen=to;
-  spoken=false;stopSpeech();
-  modelStep=null; clearTimeout(modelTimer);
+  spoken=false;stopSpeech();hintGuard=0;
+  modelStep=null;walking=false;clearTimeout(modelTimer);
   toast.textContent='';
   if (to!=='lesson') trial=undefined;
   render('',placed);
@@ -136,6 +153,7 @@ function go(to: Screen,placed=false) {
   moveLock(['lesson','confirm','hangar','growth'].includes(to)?180:0);
 }
 function showAnswer() {
+  walking=false;
   const max=guide(lesson().ex.problem).end;
   if (!motion(p.settings)||!max) return;
   modelStep=0;
@@ -160,18 +178,34 @@ function solve(action:string, keyboard:boolean) {
   const l=lesson(),ex=l.ex;
   const m=p.active;
   const before=ex.outcome;
-  if (modelStep!==null && !['skipModel','pause','galleryBack','speak'].includes(action)) return;
+  if (modelStep!==null && !['skipModel','walk','pause','galleryBack','speak'].includes(action)) return;
   if (action==='pause') { go('home');return; }
   if (action==='galleryBack') {go('card');return;}
   if (action==='speak') {
-    spoken=!spoken;
-    if (spoken) {const text=lessonVoice(l); readAloud(text,p.settings);live.textContent=text;}
-    else stopSpeech();
+    stopSpeech();
+    const text=lessonVoice(l);
+    // When there is no offline Japanese voice, a second press closes the reading.
+    spoken=!spoken&&!readAloud(text,p.settings);
+    live.textContent=text;
     render(keyboard?'speak':'');
     return;
   }
+  if(action==='walkStart'||action==='walk') {
+    if(before!=='model'||(action==='walk'&&!walking))return;
+    const total=guide(ex.problem).end;
+    if(!total)return;
+    stopSpeech();spoken=false;clearTimeout(modelTimer);
+    const step=action==='walkStart'?0:(modelStep??0)+1;
+    walking=step<total;
+    modelStep=walking?step:null;
+    if(step)fx('fill',p.settings,step);
+    render(keyboard?(walking?'walk':'next'):'');
+    live.textContent=walking?guide(ex.problem,step).text:lessonVoice(lesson());
+    if(!walking)moveLock();
+    return;
+  }
   if (action==='skipModel') {
-    modelStep=null;clearTimeout(modelTimer);render(keyboard?'next':'');moveLock();return;
+    walking=false;modelStep=null;clearTimeout(modelTimer);render(keyboard?'next':'');moveLock();return;
   }
   if (action==='next') {
     if (!before) return;
@@ -190,16 +224,22 @@ function solve(action:string, keyboard:boolean) {
     return;
   }
   if (before) return;
+  // These buttons can appear under a finger just as a hint opens or ends.
+  // Ignore accidental repeat taps without slowing down counting or typing.
+  if ((action==='model'||action==='restart')&&performance.now()<hintGuard)return;
   stopSpeech(); spoken=false;
   const [cmd,val]=action.split('-');
   switch (cmd) {
     case 'number': typeNumber(ex,val); fx('tap',p.settings);break;
     case 'erase': ex.input=ex.input.slice(0,-1);break;
-    case 'hint': hint(ex); break;
+    case 'hint': hint(ex);hintGuard=performance.now()+270;break;
     case 'hide': ex.hint=false;break;
-    case 'step':
-      ex.move=Math.min(guide(ex.problem).end,ex.move+1);
+    case 'step': {
+      const end=guide(ex.problem).end;
+      ex.move=Math.min(end,ex.move+1);
+      if (ex.move===end)hintGuard=performance.now()+285;
       fx('fill',p.settings,ex.move); break;
+    }
     case 'undo': ex.move=Math.max(0,ex.move-1); break;
     case 'restart': ex.move=0;break;
     case 'submit': case 'pick': case 'model': {
@@ -215,10 +255,12 @@ function solve(action:string, keyboard:boolean) {
   }
   if (!trial || ex.outcome) if (!save()) return;
   const focus=ex.outcome?(modelStep===null?'next':'skipModel'):
-    cmd==='hint'?'step':cmd==='hide'?'hint':cmd==='step'&&guide(ex.problem).end===ex.move?'restart':action;
+    ex.hint&&(cmd==='hint'||cmd==='step'||cmd==='restart'||cmd==='undo'||cmd==='pick'||cmd==='submit')?
+      guide(ex.problem).end>ex.move?'step':ex.move?'restart':'hide':
+    cmd==='hide'?'hint':action;
   render(keyboard?focus:'');
-  if (ex.outcome) live.textContent=message(lesson())+' '+lessonVoice(lesson());
-  else if (ex.hint && !ex.input) live.textContent=guide(ex.problem,ex.move).text;
+  if (ex.outcome) live.textContent=lessonVoice(lesson());
+  else if (ex.hint && !ex.input) live.textContent=((cmd==='pick'||cmd==='submit')?'もういちど。':'')+guide(ex.problem,ex.move).text;
   else if (ex.input) live.textContent='こたえ '+ex.input;
 }
 
@@ -232,7 +274,11 @@ function handle(action:string,keyboard=false) {
   if (screen==='lesson') return solve(action,keyboard);
   const [cmd,arg,item]=action.split('-');
   switch (cmd) {
-    case 'home': case 'rest': case 'units': case 'parent': case 'confirm': go(cmd);break;
+    case 'listen':
+      if (screen==='help'&&!readAloud(helpVoice(p),p.settings))
+        showToast(p.settings.volume?'えを みながら よんでね。':'おとが ０に なっているよ。');
+      break;
+    case 'home': case 'rest': case 'help': case 'units': case 'parent': case 'confirm': go(cmd);break;
     case 'sound':
       p.settings.sound=!p.settings.sound || !p.settings.volume;
       silence();
@@ -270,7 +316,7 @@ function handle(action:string,keyboard=false) {
       if (!setHero(p,id)||!save()) return;
       fx('lift',p.settings);
       go('home');
-      live.textContent=actor(p.gear,id,equipped(p,id)).name+'が しゅやくに なったよ！';
+      confirmTeam('しゅやくに なったよ！',actor(p.gear,id,equipped(p,id)).short+'が しゅやくに なったよ！');
       moveLock();
       break;
     }
@@ -346,7 +392,10 @@ function handle(action:string,keyboard=false) {
     case 'pair':
       if (!getCard(p,selected)) return;
       p.ally=selected;
-      if (save()) {fx('start',p.settings);go('home');}break;
+      if (save()) {
+        fx('start',p.settings);go('home');
+        confirmTeam('いっしょに とこう！',roster[selected][1]+'が おともに なったよ！');
+      }break;
     case 'book': region=regionOf(p.cards.at(-1)?.id??0);go('book');break;
     case 'gallery': go('book');break;
     case 'zone': if (!regions[Number(arg)])return;region=Number(arg);render(keyboard?action:'');break;
@@ -415,8 +464,9 @@ document.addEventListener('keydown',e=>{
   if (screen!=='lesson') return;
   const ex=lesson().ex;
   let cmd='';
-  if (e.key==='Enter' && (!focused||focused.classList.contains('key')&&!ex.choices.length)) {
-    cmd=modelStep!==null?'skipModel':ex.outcome?'next':'submit';
+  // Enter activates a focused button natively. After direct digit input it submits the answer.
+  if (e.key==='Enter' && !focused) {
+    cmd=walking?'walk':modelStep!==null?'skipModel':ex.outcome?'next':'submit';
   } else if (e.key==='Backspace') cmd='erase';
   else if (/^\d$/.test(e.key)) {
     if (ex.choices.length && !ex.choices.includes(Number(e.key))) return;

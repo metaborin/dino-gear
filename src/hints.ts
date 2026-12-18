@@ -4,6 +4,7 @@ export type Cell = 'circle' | 'gem' | 'removed' | 'empty' | 'covered';
 export type Guide = {
   box: Cell[]; outside: Cell[]; step: number; end: number; action: string;
   text: string; solve: string; label: string; tens: boolean; extraTens: number;
+  next: { area:'box'|'outside'; index:number } | null;
 };
 
 const count = (n: number, type: Cell) => range(n).map(()=>type);
@@ -25,24 +26,22 @@ export function guide(p: Problem, requested=0): Guide {
   const left=firstMoves-moved;
   const mid=firstValue(p), result=answer(p);
   const unit=tens?'たば':'こ';
-  let action=(taking?'１'+unit+' とる':'１'+unit+' うごかす');
+  const takeNow=(c!==undefined&&step>=firstMoves?last:op)==='−';
+  const action=split?'１こ あける':takeNow?'１'+unit+' とる':'１'+unit+' うごかす';
   let text='', solve='', box:Cell[]=[], outside:Cell[]=[];
   if (split) {
-    action='１こ みせる';
     box=[...count(b,'circle'),...count(moved,'gem'),...count(left,'covered')];
-    text=left ? `${a}この うち ${b}こは まる。のこりは？` : 'ひしがたを かぞえてみよう。';
+    text=left ? `${a}この うち ${b}こは まる。のこりは？` : 'でてきたのは なんこ？';
     solve=`${b}と ${result}で ${a}に なるね。`;
   } else if (c!==undefined && step>=firstMoves) {
     const shifted=step-firstMoves;
     if (last==='＋') {
       box=[...count(mid,'circle'),...count(shifted,'gem')];
       outside=count(c-shifted,'gem');
-      action='１こ うごかす';
     } else {
       box=[...count(mid-shifted,'circle'),...count(shifted,'removed')];
-      action='１こ とる';
     }
-    text=step===end ? 'のこった かずを かぞえよう。' :
+    text=step===end ? 'いまは いくつ？' :
       `${a}${op}${b}は ${mid}。つぎは ${mid}${last}${c}。`;
     solve=`${a}${op}${b}は ${mid}。${mid}${last}${c}は ${result}。`;
   } else if (carry) {
@@ -61,14 +60,14 @@ export function guide(p: Problem, requested=0): Guide {
     if (taking) {
       box=[...count(first-moved,'circle'),...count(moved,'removed')];
       text=left ? `${first}${unit}から あと ${left}${unit} とろう。` :
-        n===0 ? '０こ とっても かわらないね。' :
+        n===0 ? '０こ とると どうなるかな？' :
         'のこりは いくつ？';
       solve=`${a}から ${b} とると ${result}。`;
     } else {
       box=[...count(first,'circle'),...count(moved,'gem')];
       outside=count(left,'gem');
       text=left ? `あと ${left}${unit} はこに いれよう。` :
-        b===0?'０こ たしても かわらないね。':'あわせて いくつ？';
+        b===0?'０こ たすと どうなるかな？':'あわせて いくつ？';
       solve=`${a}と ${b}を あわせると ${result}。`;
     }
     if (tens) {
@@ -83,13 +82,18 @@ export function guide(p: Problem, requested=0): Guide {
   }
   const parts = (['circle','gem','removed','covered'] as const).map((kind,i)=>{
     const k=box.filter(x=>x===kind).length;
-    return k ? ['もとから','うごかした','とった','かくれた'][i]+' '+k+unit : '';
+    if(kind==='covered')return k?'まだ かくれているよ':'';
+    return k ? ['もとから',split?'みえた':'うごかした','とった'][i]+' '+k+unit : '';
   }).filter(Boolean);
   const label = [
     extraTens ? `10の たば ${extraTens}こ` : tens ? '１たばは 10' : '',
     'はこの なか', parts.join('、')||'からっぽ', outside.length?'はこの そと '+outside.length+unit:''
   ].filter(Boolean).join('。');
-  return {box:pad(box),outside,step,end,action,text,solve,label,tens,extraTens};
+  const next:Guide['next']=step===end?null:
+    split?{area:'box',index:box.indexOf('covered')}:
+    takeNow?{area:'box',index:box.lastIndexOf('circle')}:
+    {area:'outside',index:outside.length-1};
+  return {box:pad(box),outside,step,end,action,text,solve,label,tens,extraTens,next};
 }
 
 export function suggestion(p: Problem) {

@@ -1,14 +1,16 @@
 import { actor, forms, grades, rarities, rarity, regionSize, roster } from './islands.js';
 import { cores, level, stars, trainee } from './session.js';
-import { button as b, claw, face, glow, image, meter, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
+import { button as b, claw, core, face, glow, image, meter, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
+import { startWords } from './path.js';
 const target = (id) => 'growth-' + (id < 0 ? 'rex' : id);
 const short = (id) => id < 0 ? 'レックス' : roster[id][1];
+const canEvolve = (unit) => level(unit) < 2 && unit.power >= (level(unit) + 1) * 3;
 export function progress(p, id) {
     const unit = trainee(p, id);
     if (unit.used >= 6)
         return cores(unit) ? 'スター ＋' + cores(unit) : stars(unit) ? 'スター ' + stars(unit) + 'こ' : 'フルそうび！';
     if (cores(unit))
-        return unit.used + cores(unit) >= (level(unit) + 1) * 3 ? 'しんか できる！' : 'コアを いれよう';
+        return canEvolve(unit) ? 'しんか できる！' : 'コアを いれよう';
     return 'あと ' + ((level(unit) + 1) * 3 - unit.used) + 'こで しんか';
 }
 // Keep the small starter roster simple. Once the list grows, both pickers
@@ -28,18 +30,25 @@ export function crew(p, filter) {
 }
 export function team(p, selected, filter = -1) {
     const { ids, filters } = crew(p, filter);
+    // Keep catalogue order within each group. Sort only this temporary list,
+    // never the saved card order or the home and field guide pickers.
+    const priority = (id) => {
+        const unit = trainee(p, id);
+        return canEvolve(unit) ? 3 : cores(unit) ? unit.used < 6 ? 2 : 1 : 0;
+    };
+    ids.sort((a, b) => priority(b) - priority(a));
     const grid = ids.map(id => {
         const unit = trainee(p, id);
         const pending = cores(unit), rank = level(unit);
         const label = progress(p, id);
         return b(target(id), face(id, p.gear, unit.gear) + `<span class="hero-text">
-      <b>${short(id)}${starBadge(stars(unit))}</b>${meter(unit.used, 6, pending)}<small>${pending ? svg('bolt') : ''}${label}</small>
+      <b>${short(id)}${starBadge(stars(unit))}</b>${meter(unit.used, 6, pending)}<small>${pending ? core : ''}${label}</small>
       </span>${svg('next')}`, 'hero-choice trainee rank' + rank + (pending ? ' available' : ''), `aria-label="${id < 0 ? 'レックス' : roster[id][0]}を そだてる　${Math.min(unit.used, 6)} / 6　${label}" aria-pressed="${id === selected}"`);
     }).join('');
     return statusBar('そだてる なかま', ids.length + ' たい', 'growthBack', 'もどる') + `
    <section class="roster training-list">
     <h2>だれを そだてる？</h2>
-    <p>５もんごとに コア １こずつ！　６この あとは スターに なるよ。</p>
+    <p>しゅやくと おともと レックスは、５もんで コアを １こずつ もらえるよ。</p>
     ${filters}<div class="crew-list">${grid}</div>
    </section>`;
 }
@@ -51,29 +60,41 @@ export function growth(p, show, animated, placed = false, id = -1) {
         return team(p, -1);
     const suit = actor(show, id, show), unlocked = level(unit), open = show <= unlocked;
     const pending = cores(unit), used = unit.used, wearing = unit.gear === show;
-    const buddy = id >= 0, active = p.hero === id || p.ally === id;
-    const ready = unlocked < 2 && used + pending >= (unlocked + 1) * 3;
+    const buddy = id >= 0, active = !buddy || p.hero === id || p.ally === id;
+    const ready = canEvolve(unit);
     const count = stars(unit), extra = Math.max(0, unit.power - 6) - count;
-    const label = !open ? 'みほん　コア ' + show * 3 + 'こで しんか' : wearing ? 'そうびちゅう' : buddy ? grades[show] + ' そうび' : forms[show][1];
+    const label = !open ? 'みほん　コア ' + show * 3 + 'こで しんか' : wearing ? 'いまの すがた' : buddy ? grades[show] + ' そうび' : forms[show][1];
     const next = count < 1 ? 'コア １こで スター！' : count < 3 ? 'あと ' + (3 - count) + 'こで きんの ひかり' :
         count < 6 ? 'あと ' + (6 - count) + 'こで にじの ひかり' : 'にじの ひかり！';
-    const explanation = pending ? 'もっている コア ' + pending + 'こ' + (extra ? '　スター ＋' + extra : ready ? '　しんか できる！' : '') :
-        used >= 6 ? next : buddy && !active ? 'しゅやくか サポートで コアを ゲット！' : '５もん クリアで コア １こ！';
+    // Keep the preview's requirement and action about the same suit. Stored
+    // cores count toward it, even before they are inserted.
+    const previewNeed = !open && unit.power < show * 3;
+    const changing = open && !wearing;
+    const canUse = pending > 0 && !previewNeed && !changing;
+    const change = !active && !canUse && !changing;
+    const missing = (previewNeed ? show : unlocked + 1) * 3 - unit.power;
+    const upgrade = Math.min(2, Math.floor(unit.power / 3));
+    const explanation = changing ? 'すきな ときに かえられるよ。' :
+        previewNeed ? 'この すがたまで あと ' + missing + 'こ！' :
+            canUse ? ready ? (buddy ? grades[upgrade] : forms[upgrade][0]) + 'に しんか できるよ！' :
+                extra ? 'コア ' + pending + 'こで スター ＋' + extra : 'いれると あと ' + missing + 'こで しんか！' :
+                change ? 'しゅやくか おともに して、５もん とこう！' :
+                    used >= 6 ? next : placed ? 'コアを いれたよ！　あと ' + missing + 'こで しんか！' :
+                        'あと ' + missing + 'こで しんか！　５もんで １こ';
     const choices = [0, 1, 2].map(i => {
         const pose = actor(i, id, i), locked = i > unlocked;
-        const state = locked ? svg('lock') + 'コア ' + i * 3 + 'こ' : i === unit.gear ? 'そうびちゅう' : 'つかえる';
+        const state = locked ? svg('lock') + 'コア ' + i * 3 + 'こ' : i === unit.gear ? 'いまの すがた' : 'つかえる';
         return b('form-' + i, (buddy ? '<span class="suit-thumb">' + image(pose.file, '', 'fitted') + '</span>' : image(pose.file)) +
             `<span><b>${buddy ? grades[i] : pose.name}</b><small>${state}</small></span>`, 'choice grade' + i + (show === i ? ' selected' : ''), `aria-label="${buddy ? grades[i] + '　' : ''}${pose.name}　${locked ? 'コア ' + i * 3 + 'こ' : state}" aria-pressed="${show === i}"`);
     }).join('');
-    const change = buddy && !active && wearing && used < 6 && !pending;
     const play = open && show > 0 && animated ? b('replayEquip', svg('replay') + 'しんかを みる', 'replay') : '';
-    const controls = [
-        pending ? b('charge', svg('bolt') + 'コアを いれる', 'primary') : '',
-        open && !wearing ? b('wear', 'そうびする', pending ? 'secondary' : 'primary') : '',
-        change ? b('hero-' + id, svg('home') + 'しゅやくにする', open && !wearing ? 'secondary' : 'primary') : '',
-        !pending && !change && (!open || wearing) ? b('home', 'きちへ', 'secondary') : ''
-    ].join('');
-    return statusBar(short(id) + 'を そだてる', (count ? starBadge(count) : svg('bolt') + ' ' + Math.min(used, 6) + ' / 6')) + `
+    const controls = changing ? b('wear', 'この すがたに する', 'primary') :
+        canUse ? b('charge', core + (ready ? 'しんか する！' : used >= 6 ? 'スターに する' : 'コアを いれる'), 'primary') :
+            change ? b('hero-' + id, svg('crown') + 'しゅやくに する', 'primary') :
+                b('start', svg('play') + startWords(p), 'primary');
+    const stock = count && !pending ? starBadge(count) :
+        `<span class="stock" role="img" aria-label="もっている コア ${pending}こ">${core} ${pending}こ</span>`;
+    return statusBar(short(id) + 'を そだてる', stock) + `
    <section class="hero evolution ${open ? '' : 'preview'} ${buddy ? 'suit grade' + show : ''}">
     <div class="scene">${reel(show, animated && open, id, show)}${glow(count)}</div>
     <div class="homecopy">

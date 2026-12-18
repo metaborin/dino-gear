@@ -1,0 +1,233 @@
+/* Common visual vocabulary: the same ticket and core follow a learner from the
+   home screen to questions, rewards, the capsule and the training room. */
+.prize{display:inline-block;height:1.36em;width:auto;vertical-align:middle;flex:none}
+.journey{display:inline-flex;align-items:center;gap:.36em;line-height:1;white-space:nowrap;font-size:.95em}
+.journey i{position:relative;flex:none;display:grid;place-items:center;width:1.68em;height:1.68em;
+ border:2px solid #b6d1df;border-radius:50%;color:#44627a;background:#f0f7fb;
+ font:800 1em/1 var(--numbers);text-shadow:none}
+.journey i+i:before{content:'';position:absolute;right:100%;width:calc(.36em + 2px);height:3px;background:#b4d1df}
+.journey i.now{background:#ffde63;border-color:#cf7a09;color:#332000;box-shadow:0 0 0 2px #fff3ce}
+.journey .finished{background:#007e6b;border-color:#006c5d;color:#fff}
+.journey .finished+.finished:before,.journey .finished+.now:before{background:#059379}
+.journey .earned{animation:award-step .42s ease-out}
+@keyframes award-step{35%{transform:translateY(-.2em) scale(1.2)}}
+.journey .icon{width:1.04em;height:1.04em;stroke-width:3.5}
+.journey .prize{height:1.85em}
+.mission .journey{font-size:.84em}
+.mission .journey i{border-width:1px}
+.mission .location{letter-spacing:0;gap:.52em;line-height:1.44}
+.mission h2{display:flex;align-items:center;gap:.3em}
+.mission h2 .prize{height:1.16em;filter:drop-shadow(0 2px 2px #27130073)}
+[data-view="home"] .startrow{min-width:31cqw}
+[data-view="home"] .docktext small{display:flex;gap:.16em;align-items:center;max-width:none;color:#c1e9fb;line-height:1.22}
+[data-view="home"] .docktext .prize{height:1.26em}
+[data-view="home"] .dock-item.ready small{color:#ffe78b}
+.pilot small{display:flex;gap:.3em;align-items:center;padding-left:.56em;
+ border-left:1px solid #89b8d5;font-size:.88em;color:#a0f6ff}
+.pilot small svg{height:1em}
+[data-view="home"] .pilot{left:4%;white-space:nowrap}
+.mission h2.confirmed{color:#9cffe3;animation:answer .34s ease}
+.stock{display:inline-flex;align-items:center;gap:.26em}
+.profile .recruitment .main-action+.primary:last-child,.profile .recruitment button:only-child{grid-column:1/-1}
+.rewards .prize-copy p{text-wrap:balance}
+.strip .swap-hero b,.strip .swap-hero b span{display:inline;font:inherit}
+.base-nav{padding-block:6px}
+.base-nav .quiet{font-weight:760;min-height:46px}
+.base-nav .quiet:first-child{color:#b7f6ff;background:#102c44;box-shadow:inset 0 0 0 1px #406c8b}
+.base-nav .quiet:last-child{color:#b7cfdc}
+[data-view="home"] .swap-hero .icon,.instructions-copy p .icon,.extra-tip .icon{color:#ffda61}
+.cores .meter i:nth-child(3),.trainee .meter i:nth-child(3){margin-right:4%}
+.cores .meter i:nth-child(3),.cores .meter i:last-child{box-shadow:inset 0 0 0 2px #ffdb68}
+.evolution .primary,.evolution .secondary{padding-inline:.75em}
+.play-more .primary .prize{height:1.16em}
+.statusbar strong .prize{height:1.5em}
+.gain b .prize,.bonus-grant b .prize,.hero-text small .prize{height:1.15em}
+.hangar .actions>span{display:flex;align-items:center;gap:.2em}
+.recruitment .primary{letter-spacing:0}
+.recruitment .primary{padding-inline:.4em}
+.success .success-title h1{font-size:clamp(36px,5.6cqw,72px)}
+#toast{font-size:clamp(16px,2vw,20px)}
+
+/* Picture guide: read in order, then use the same launch action as on home. */
+.instructions{padding:3.5cqw;text-align:center;background:radial-gradient(ellipse at top,#133c59,#071828 85%)}
+.instructions ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.75cqw;padding:0;margin-bottom:2.25cqw;list-style:none}
+.instructions li{border:1px solid #467998;border-radius:18px;padding:1.42cqw .68cqw 2cqw;
+ box-shadow:0 5px #03112387;background:linear-gradient(#163755,#0b2239)}
+.instructions-art{height:clamp(99px,12.42cqw,175px);display:flex;align-items:center;justify-content:center;
+ gap:.7cqw;background:radial-gradient(closest-side,#0664a14f,transparent)}
+.instructions-art .prize{height:6.35cqw;filter:drop-shadow(0 4px 4px #00162a)}
+.instructions-art img{width:10.9cqw;height:10.9cqw;object-fit:contain}
+.instructions-art .icon{color:#a1eaff;width:2.62cqw;height:2.62cqw}
+.instructions-art .portrait{object-fit:cover;border-radius:50%;border:3px solid #ffda64}
+.sample-sum{background:#e6f9ff;color:#0c3154;border-radius:14px;padding:.3em .61em;line-height:1.36;
+ font:900 2.38cqw/1.42 var(--numbers);box-shadow:0 4px #96caec}
+.sample-sum i{display:inline-block;color:#077cab;font-style:normal;line-height:1}
+.sample-sum i:nth-child(3){color:#ee8508}
+.sample-sum b{display:block}
+.instructions-copy h2{display:flex;align-items:center;justify-content:center;gap:.45em;font-size:clamp(18px,2.15cqw,29px);margin:.7em 0 .47em}
+.instructions-copy h2 b{display:grid;place-items:center;border-radius:50%;background:#ffdb61;color:#442b09;
+ height:1.58em;width:1.58em;font:900 .89em/1 var(--numbers);flex:none}
+.instructions-copy p,.extra-tip{color:#d4eefe;font-size:clamp(15px,1.48cqw,20px);line-height:1.78}
+.extra-tip{margin:.45em 0}
+.instructions .primary{margin-top:1.6cqw;min-width:32cqw}
+[data-view="help"] .statusbar strong button{background:#154360;color:#d4f7ff;padding-inline:.68em}
+@media(max-width:970px) and (orientation:landscape) {
+ .hero:has(.companion) .pilot{font-size:13px;gap:5px;padding:6px 8px;left:3%}
+ .hero:has(.companion) .pilot.long-name{font-size:12px}
+ [data-view="home"] .hero:has(.companion) .pilot{left:2%;max-width:57%;flex-wrap:wrap;justify-content:end;gap:3px}
+ .hero:has(.companion) .pilot small{padding-left:0;border-left:0}
+ .hero:has(.companion) .pilot.long-name>.claw{display:none}
+}
+@media(max-width:559px),(max-width:900px) and (orientation:portrait){
+ .journey{font-size:.88em;gap:.25em}
+ .journey i{width:1.68em;height:1.68em;border-width:1px}
+ .journey i+i:before{width:calc(.25em + 1px);height:2px}
+ .journey .prize{height:1.7em}
+ .mission .journey{font-size:.82em}
+ [data-view="home"] .hero{--art:clamp(216px,min(68cqw,36svh),420px)}
+ [data-view="home"] .homecopy{padding-bottom:4.76cqw}
+ [data-view="home"] .mission{margin:0 0 3cqw}
+ [data-view="home"] .startrow{grid-template-columns:1fr;gap:clamp(11px,3cqw,16px);width:min(100%,520px)}
+ [data-view="home"] .startrow .launch{font-size:clamp(22px,6.14cqw,33px);gap:.72em;min-height:clamp(57px,15.7cqw,80px);
+   padding:8px 0;border-radius:13px}
+ [data-view="home"] .startrow .unit-open{font-size:clamp(17px,4.58cqw,25px);min-height:clamp(48px,12.4cqw,64px);
+   gap:.48em;padding:7px 0;border-radius:11px}
+ [data-view="home"] .hero .pilot{left:auto;right:4%;padding:6px 8px}
+ .hero:has(.companion) .pilot{max-width:50cqw;flex-wrap:wrap;justify-content:end;gap:4px}
+ .hero:has(.companion) .pilot small{padding-left:0;border-left:0}
+ .pilot .claw{display:none}
+ .pilot small{padding-left:.39em;font-size:clamp(11px,3cqw,17px)}
+ [data-view="home"] .docktext small{font-size:clamp(10px,2.98cqw,17px);justify-content:center;margin-top:.36em}
+ [data-view="home"] .docktext .prize{height:1.19em}
+ .base-nav{padding:4px 2.6cqw 6px;gap:4px}
+ .base-nav .quiet{min-height:45px;font-size:clamp(13px,3.57cqw,18px)}
+ .base-nav .quiet:first-child{padding:0 .53em}
+ .base-nav .quiet:last-child{justify-self:end}
+ .base-nav .quiet .icon{width:1.17em}
+ [data-view="home"] .base-nav:has(.swap-hero){display:grid;grid-template-columns:1fr 1fr;justify-items:start;gap:6px}
+ [data-view="home"] .base-nav .swap-hero{width:100%;grid-column:1/-1;grid-row:1;min-height:45px;font-size:clamp(16px,4.1cqw,21px);margin:0}
+ .success .success-title h1{font-size:clamp(30px,8.88cqw,55px)}
+ .instructions{padding:3.6cqw 3.2cqw 5cqw}
+ .instructions ol{grid-template-columns:1fr;gap:3cqw;margin-bottom:4cqw}
+ .instructions li{display:grid;grid-template-columns:31% 1fr;align-items:center;
+   gap:3cqw;padding:4.16cqw 2.26cqw 4.16cqw 1.76cqw;border-radius:15px}
+ .instructions-art{height:auto;min-height:20cqw;flex-wrap:nowrap;gap:0}
+ .sample-sum{font-size:4.49cqw;padding:.38em;border-radius:9px}
+ .instructions-art .prize{height:7.46cqw}
+ .instructions-art img{height:14.36cqw;width:14.36cqw}
+ .instructions-art .icon{height:3.55cqw;width:3.55cqw}
+ .instructions-copy{text-align:left}
+ .instructions-copy h2{font-size:clamp(17px,4.69cqw,27px);justify-content:flex-start;gap:.4em;margin:0 0 .33em}
+ .instructions-copy p,.extra-tip{font-size:clamp(14px,3.89cqw,22px);line-height:1.58;text-wrap:balance}
+ .extra-tip{margin:.57em 0}
+ .instructions .primary{margin-top:2cqw;min-width:80%;font-size:clamp(20px,5.66cqw,29px)}
+}
+@media(max-width:559px) and (max-height:710px){
+ [data-view="home"] .hero{--art:clamp(177px,min(58cqw,33svh),234px)}
+ [data-view="home"] .homecopy{padding-bottom:14px}
+ [data-view="home"] .startrow .launch{min-height:51px;font-size:21px}
+ [data-view="home"] .startrow .unit-open{min-height:45px;font-size:16px}
+ [data-view="home"] .mission{margin-bottom:8px}
+ .base-nav{padding-top:1px}
+ .instructions li{padding-block:2.72cqw}
+ .instructions .primary{margin-top:1cqw}
+}
+@media(max-width:559px) and (max-height:615px){
+ [data-view="home"] .base-nav:has(.swap-hero){display:flex;gap:4px;align-items:center;padding:4px 1.7cqw}
+ [data-view="home"] .base-nav .swap-hero{width:auto;min-height:45px;padding:3px .43em;gap:.27em;font-size:14px}
+ .base-nav .swap-hero b span{display:none}
+ .base-nav .quiet{font-size:13px;gap:2px}
+ .base-nav .quiet:first-child{padding-inline:4px}
+ .hero:has(.companion) .sound{top:calc(var(--art) - 121px)}
+ .instructions li{padding-block:2cqw}
+ .instructions-copy p,.extra-tip{font-size:14px}
+ .profile.split{padding-block:5px 7px}
+ .profile .exhibit .display-card{width:min(51cqw,27svh)}
+ .profile .sidecopy h2{margin-block:.08em;font-size:19px}
+ .profile .sidecopy blockquote{margin:.34em 0;font-size:16px}
+ .profile .exhibit{padding:2px 0 7px}
+ .profile .actions.recruitment{margin-top:7px;gap:9px}
+ .profile .actions.recruitment button,.profile .draw-again .practice-again{min-height:44px}
+ .profile .sidecopy .practice-again{margin-top:5px}
+ .profile .sidecopy .talent{font-size:14px}
+}
+@media(max-width:375px) {
+ .journey{font-size:11px}
+ .step-number{font-size:12px}
+ .mission .location:has(.journey){font-size:13px;gap:.42em}
+ .hero:has(.companion) .pilot{flex-wrap:wrap;max-width:49cqw;justify-content:flex-end;gap:3px}
+ .hero:has(.companion) .pilot small{border-left:none;flex-basis:100%;justify-content:end}
+}
+@media(max-width:350px){
+ .step-number{display:none}
+ .progress:has(.quiz-topic){grid-template-columns:auto}
+ [data-view="home"] .docktext small{letter-spacing:-.06em}
+}
+@media(min-width:560px) and (max-height:560px) and (orientation:landscape),
+       (min-width:560px) and (max-width:759px) and (orientation:landscape){
+ .journey{font-size:13px;gap:.26em}
+ .journey i+i:before{width:calc(.26em + 2px);height:2px}
+ .base-nav{padding-block:0}
+ .base-nav .quiet,.base-nav .swap-hero{font-size:clamp(13px,1.8cqw,17px);min-height:42px}
+ .mission .location:has(.journey){font-size:max(12px,1.64cqw)}
+ .hero:has(.companion) .pilot{font-size:clamp(12px,1.5cqw,15px)}
+ .success .success-title h1{font-size:clamp(26px,5.5cqw,48px)}
+ .instructions{padding:2cqw 2.4cqw}
+ .instructions ol{margin-bottom:1.7cqw}
+ .instructions li{padding:.7cqw .85cqw 1.24cqw}
+ .instructions-art{height:min(11.5cqw,18svh)}
+ .instructions-art img{height:min(10.9cqw,16.8svh);width:min(10.9cqw,16.8svh)}
+ .instructions-copy h2{font-size:clamp(14px,2.46cqw,21px);margin:.36em 0}
+ .instructions-copy p,.extra-tip{font-size:clamp(13px,1.9cqw,17px);line-height:1.46}
+ .extra-tip{margin:.28em 0}
+ .instructions .primary{font-size:clamp(17px,2.43cqw,23px);margin-top:1cqw;min-height:45px;padding:6px 1.2em}
+}
+/* The two launch actions, the dinosaur label and the companion have their
+   own columns in short windows, even with the longest gold form name. */
+@media(min-width:560px) and (max-height:560px) and (orientation:landscape),
+       (min-width:560px) and (max-width:759px) and (orientation:landscape){
+ [data-view="home"] .hero .startrow{display:grid;grid-template-columns:1.03fr 1fr;width:51cqw;gap:1cqw}
+ [data-view="home"] .hero .startrow button{min-width:0;white-space:nowrap;padding-inline:.24em}
+ [data-view="home"] .hero .dino-touch{left:56%;width:44%}
+ [data-view="home"] .hero .pilot{left:auto;right:5%;bottom:4.5%;padding:5px 7px}
+ [data-view="home"] .hero:has(.companion) .pilot{left:1%;right:auto;display:grid;width:21.2cqw;max-width:none;
+   grid-template-columns:auto auto;gap:2px 6px;justify-content:center;padding:4px .28cqw;
+   align-content:center;min-height:45px;font-size:clamp(11px,1.9cqw,16px)}
+ [data-view="home"] .hero:has(.companion) .pilot b{grid-area:1/1/2/-1;justify-self:center}
+ [data-view="home"] .hero:has(.companion) .pilot small{border-left:none;justify-self:center;padding-left:0;font-size:max(11px,.88em)}
+ [data-view="home"] .hero:has(.companion) .pilot .claw{display:none}
+ [data-view="home"] .hero:has(.companion) .pilot:not(:has(.star-badge)) small{grid-column:1/-1}
+ [data-view="home"] .hero .companion{width:19cqw;min-height:45px;right:2cqw;padding:4px;gap:.68cqw}
+ [data-view="home"] .companion b{font-size:max(12px,1.74cqw)}
+}
+@media(min-width:560px) and (max-height:400px) and (orientation:landscape){
+ .profile .sidecopy blockquote{font-size:clamp(15px,2.37cqw,20px);margin:.4em 0}
+ .profile .sidecopy .practice-again{margin-top:.3em;min-height:43px}
+ .profile .sidecopy .talent{font-size:clamp(13px,2cqw,17px)}
+ .profile .sidecopy .actions.recruitment{margin-top:1.28cqw;gap:7px}
+ .profile .sidecopy{padding-block:0}
+ .profile .trips{font-size:14px}
+}
+@media(min-width:560px) and (max-width:900px) and (orientation:portrait){
+ .profile .exhibit .display-card{max-width:27svh}
+ .hangar .pod{height:min(40cqw,19svh,277px)}
+ .hangar.split{padding-bottom:3.5cqw}
+}
+@media(min-width:560px) and (max-height:460px) and (orientation:landscape){
+ .instructions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-block:1.55cqw;gap:2px 6px}
+ .instructions ol{grid-column:1/-1;margin-bottom:1.1cqw}
+ .instructions .primary{grid-column:2;grid-row:2/span 2;margin:0}
+ .instructions .extra-tip{grid-column:1;margin:0}
+}
+@media(min-width:560px) and (max-height:490px) and (orientation:landscape){
+ [data-view="hangar"] .statusbar strong{justify-self:end}
+ .area-heading{right:max(13%,97px)}
+}
+@media(min-width:760px) and (max-height:660px) and (min-height:561px) and (orientation:landscape){
+ .hangar .sidecopy{padding-block:1.15cqw}
+ .hangar .actions{margin-top:1.4cqw;gap:1cqw}
+ .hangar .actions :is(.unit-open,.primary){font-size:clamp(15px,1.88cqw,20px);padding-inline:.62em;min-height:49px}
+ .hangar .miniatures{margin-block:1.13cqw}
+ .hangar .sidecopy h2{margin-block:.15em}
+ .hangar .pod img{height:min(41cqw,55svh);object-fit:contain}
+}

@@ -55,7 +55,7 @@ test('each of the ten topics gives exactly five matching problems and leaves the
   assert.equal(standard.manual,undefined);
   assert.ok(standard.results.every(item=>item.problem.step===4));
   assert.equal(standard.slot,10);
-  assert.match(units(p),/たんげんを えらぶ/);
+  assert.match(units(p),/もんだいを えらぶ/);
   assert.match(units(p),/くりあがり/);
   assert.match(units(p),/くりさがり/);
   assert.match(home(p,false),/data-go="units"/);

@@ -119,7 +119,7 @@ test('all 36 stars are available on reveal and in the book, and every screen res
     assert.match(heroes(copy,false),/data-go="hero-rex"/);
   }
   p.ally=p.hero;
-  assert.match(gallery(p,5,true),/いっしょ ホームの しゅやく/);
+  assert.match(gallery(p,5,true),/おとも ホームの しゅやく/);
   assert.doesNotMatch(home(p,false),/<video/);
   assert.ok(setHero(p,-1));
   assert.match(home(p,true),/solar-idle\.mp4/);
