@@ -1,19 +1,22 @@
 import {answer,expression,levels,pick,pool,range,shuffle,type Problem,type Random,type Result} from './math.js';
 import {practiceNeeds} from './adaptive.js';
 import type {Exercise,Player} from './session.js';
+import type {ReviewPoint} from './trends.js';
 
 export type Score={total:number;correct:number;solo:number};
 export type Miss={
   problem:Problem;count:number;day?:string;guess?:number;solved:boolean;
 };
-export type Study={scores:Score[];mistakes:Miss[]};
+export type Study={scores:Score[];mistakes:Miss[];trend?:ReviewPoint[]};
+export type Metric='correct'|'solo';
 export type MistakeScope={step:number;show:'all'|'open'|'solved'};
 export type Drill='mistakes'|'unit'|MistakeScope;
-export function rate(s:Score) {
+export function rate(s:Score,metric:Metric='correct',decimal=false) {
   if(!s.total)return '—';
-  const n=Math.round(s.correct/s.total*100);
-  if(n===100&&s.correct<s.total)return '99%超';
-  if(!n&&s.correct)return '1%未満';
+  const factor=decimal?10:1;
+  const n=Math.round(s[metric]*100*factor/s.total)/factor;
+  if(n===100&&s[metric]<s.total)return decimal?'99.9%超':'99%超';
+  if(!n&&s[metric])return decimal?'0.1%未満':'1%未満';
   return n+'%';
 }
 export const sameProblem=(a:Problem,b:Problem)=>a.step===b.step&&expression(a)===expression(b);
@@ -34,6 +37,14 @@ function add(study:Study,problem:Problem,correct:boolean,solo:boolean,day?:strin
     ...(day?{day}:{}),...(guess===undefined?{}:{guess})});
 }
 
+// First submitted answer. A hint alone is not a mistake, and a worked
+// example with no answer (or an unknown legacy result) has no denominator.
+export function firstAnswer(r:Result) {
+  if(r.wrong)return 'wrong';
+  if(r.outcome==='self')return 'solo';
+  if(r.outcome==='help'&&r.wrong===0)return 'help';
+}
+
 // Import only known first attempts from the old, rolling 30-set log. Helpers
 // and worked examples used to include both missed and unattempted questions.
 // Never count a finished set twice while its reward is still on screen.
@@ -43,10 +54,9 @@ export function studyOf(p:Player):Study {
   const solo=new Set<string>();
   const key=(q:Problem)=>q.step+' '+expression(q);
   const restore=(r:Result,day?:string)=>{
-    if(r.outcome==='self')solo.add(key(r.problem));
-    if(r.wrong)add(study,r.problem,false,false,day);
-    else if(r.outcome==='self'||(r.outcome==='help'&&r.wrong===0))
-      add(study,r.problem,true,r.outcome==='self',day);
+    const outcome=firstAnswer(r);
+    if(outcome==='solo')solo.add(key(r.problem));
+    if(outcome)add(study,r.problem,outcome!=='wrong',outcome==='solo',day);
   };
   for(const r of [...p.reports].reverse())for(const v of r.results)restore(v,r.day);
   for(const m of [...p.paused,p.active]){
@@ -86,8 +96,9 @@ export function solvedCount(p:Player,results:Result[]) {
   const {mistakes}=studyOf(p);
   return results.filter(r=>r.outcome==='self'&&mistakes.some(m=>m.solved&&sameProblem(m.problem,r.problem))).length;
 }
-export function totals(study:Study) {
-  return study.scores.reduce((all,s)=>({
+export const totals=(study:Study)=>sumScores(study.scores);
+export function sumScores(scores:Score[]) {
+  return scores.reduce((all,s)=>({
     total:all.total+s.total,correct:all.correct+s.correct,solo:all.solo+s.solo
   }),{total:0,correct:0,solo:0});
 }

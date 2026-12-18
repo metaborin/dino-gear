@@ -12,6 +12,8 @@ import {detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitc
 import {practiceView, lessonVoice, type Lesson} from './practice.js';
 import {reviewHub,units} from './modes.js';
 import {defaultFilter,records} from './records.js';
+import {pageLength} from './trends.js';
+import {previewPoint} from './trendView.js';
 import {studyOf} from './study.js';
 import {helpVoice,howto} from './path.js';
 import {confirmReset, parents} from './parents.js';
@@ -297,9 +299,25 @@ function handle(action:string,keyboard=false) {
       break;
     case 'home': case 'rest': case 'help': case 'units': case 'review': case 'parent': case 'confirm': go(cmd);break;
     case 'records':
-      if(arg!=='scores'&&arg!=='errors')return;
+      if(arg!=='scores'&&arg!=='errors'&&arg!=='trend')return;
       filters={...defaultFilter(),tab:arg,step:item===undefined?-1:Number(item)};
       go('records');break;
+    case 'metric': case 'trendpoint': case 'trendpage': {
+      if(screen!=='records'||filters.tab!=='trend')return;
+      if(cmd==='metric'){
+        if(arg!=='correct'&&arg!=='solo')return;
+        filters.metric=arg;
+      }else{
+        const n=Number(arg);
+        if(!Number.isInteger(n)||n<0)return;
+        if(cmd==='trendpage')filters.page=n;
+        filters.selected=cmd==='trendpage'?n*pageLength:n;
+      }
+      const focus=cmd==='trendpage'?'trendpoint-'+filters.selected:action;
+      render(keyboard?focus:'');
+      live.textContent=document.getElementById('change-readout')?.textContent??'';
+      break;
+    }
     case 'showmiss':
       if(screen!=='records'||(arg!=='open'&&arg!=='all'&&arg!=='solved'))return;
       filters.show=arg;filters.page=0;
@@ -511,13 +529,21 @@ document.addEventListener('keydown',e=>{
 
 stage.addEventListener('input', e=>{
   const el=e.target as HTMLInputElement;
+  if(screen==='records'&&el.id==='review-cursor')previewPoint(p,filters,el);
   if (screen==='parent' && el.id==='volume') document.getElementById('volume-label')!.textContent=el.value+'%';
 });
 stage.addEventListener('change',e=>{
   const el=e.target as HTMLInputElement|HTMLSelectElement;
-  if(screen==='records'&&el.id==='error-topic'&&fresh()){
-    filters.step=Number(el.value);filters.page=0;
+  if(screen==='records'&&el.id==='review-cursor'&&el instanceof HTMLInputElement&&fresh()){
+    filters.selected=Number(el.max)-el.valueAsNumber;
+    filters.page=Math.floor(filters.selected/pageLength);
     redrawInPlace(el.id);
+    return;
+  }
+  if(screen==='records'&&(el.id==='error-topic'||el.id==='trend-topic')&&fresh()){
+    filters.step=Number(el.value);filters.page=0;filters.selected=0;
+    redrawInPlace(el.id);
+    if(el.id==='trend-topic')live.textContent=document.getElementById('change-readout')?.textContent??stage.querySelector('.record-empty')?.textContent??'';
     return;
   }
   if (screen!=='parent'||!fresh()) return;

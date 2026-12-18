@@ -3,7 +3,7 @@ import {forms,goals,grades,members,rarities,rarity,regions,roster,zones} from '.
 import {dateLabel,localDay,schoolLimit,schoolPlan} from './calendar.js';
 import {mixPlan} from './adaptive.js';
 import {recordLinks} from './records.js';
-import {studyOf,type Drill} from './study.js';
+import type {Drill} from './study.js';
 import {byDate,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
 import {button as b,image,pad,statusBar,svg} from './ui.js';
@@ -76,7 +76,7 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
     </nav>
     <section id="progress">
      <h2>学習記録</h2>
-     ${recordLinks(studyOf(p))}
+     ${recordLinks(p)}
      <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
      ${pending.map(m=>`<div class="in-progress"><h3>途中　${m.drill?reviewLabel(m.drill,m.step):m.mixDay?'おまかせ　'+dateLabel(m.mixDay)+'開始':(m.manual?'単元別　':'通常　')+levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem,false)} です。</p></div>`).join('')}
      ${latest?`<h3>直近の５問　${latest.day}</h3>

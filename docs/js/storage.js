@@ -4,6 +4,7 @@ import { goals, regionOf, regions, roster } from './islands.js';
 import { guide } from './hints.js';
 import { localDay, schoolLimit } from './calendar.js';
 import { sameProblem, validScope } from './study.js';
+import { trendLimit } from './trends.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -23,9 +24,31 @@ function validMix(date, cap, manual, problems) {
     return day(date) && localDay(new Date(date + 'T12:00:00')) === date && !manual && cap <= schoolLimit(date) &&
         problems.length === 5 && problems.every(q => q.step <= cap) && new Set(problems.map(expression)).size === 5;
 }
+const validScore = (s) => !!s && int(s.total) && int(s.correct, s.total) && int(s.solo, s.correct);
+function validTrend(points) {
+    if (!Array.isArray(points) || points.length > trendLimit)
+        return false;
+    for (const p of points) {
+        if (!p || !day(p.day) || !validScore(p.before) || !Array.isArray(p.units) ||
+            !p.units.length || p.units.length > 5)
+            return false;
+        let count = 0;
+        const steps = new Set();
+        for (const u of p.units) {
+            if (!u || !validStep(u.step) || steps.has(u.step) || !validScore(u.before) || !validScore(u.added) ||
+                u.before.total > p.before.total || !u.added.total || u.added.total > 5)
+                return false;
+            count += u.added.total;
+            steps.add(u.step);
+        }
+        if (count > 5)
+            return false;
+    }
+    return true;
+}
 function validStudy(study) {
     if (!Array.isArray(study.scores) || study.scores.length !== levels.length ||
-        !study.scores.every(s => int(s.total) && int(s.correct, s.total) && int(s.solo, s.correct)) ||
+        !study.scores.every(validScore) ||
         !Array.isArray(study.mistakes))
         return false;
     const seen = new Set(), remaining = study.scores.map(s => s.total - s.correct);
@@ -88,6 +111,10 @@ export function parse(raw) {
             return;
         if (p.study !== undefined && !validStudy(p.study))
             return;
+        // A damaged optional chart can be rebuilt from retained reports without
+        // losing the ledger, rewards, or paused work.
+        if (p.study?.trend !== undefined && !validTrend(p.study.trend))
+            delete p.study.trend;
         if (v.sequence !== undefined && (!bool(v.sequence) || v.sequence && v.fixed !== -1))
             return;
         if (!validStep(v.limit) || !int(v.fixed, v.limit, -1) || !bool(v.sound) || !int(v.volume, 100)

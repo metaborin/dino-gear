@@ -6,6 +6,7 @@ import {
 import {localDay,schoolLimit} from './calendar.js';
 import {mixPlan,mixQuestions,mixReview} from './adaptive.js';
 import {drillQuestions,recordAttempt,sameProblem,type Drill,type Study} from './study.js';
+import {recordReview} from './trends.js';
 export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
@@ -259,6 +260,7 @@ function closeMission(p: Player, m: Mission, day: string): Report {
     }
   }
   p.reports.unshift(report);
+  recordReview(p);
   p.reports.length=Math.min(p.reports.length,30);
   return report;
 }

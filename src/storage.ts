@@ -3,7 +3,8 @@ import {clears, isClear, newPlayer, level, route, type Exercise, type Mission, t
 import {goals,regionOf,regions,roster} from './islands.js';
 import {guide} from './hints.js';
 import {localDay,schoolLimit} from './calendar.js';
-import {sameProblem,validScope,type Study} from './study.js';
+import {sameProblem,validScope,type Score,type Study} from './study.js';
+import {trendLimit,type ReviewPoint} from './trends.js';
 
 export const key='dino-gear.rescue.v1';
 const int=(n:number,max=Number.MAX_SAFE_INTEGER,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -25,9 +26,27 @@ function validMix(date:string,cap:number,manual:boolean|undefined,problems:Resul
   return day(date)&&localDay(new Date(date+'T12:00:00'))===date&&!manual&&cap<=schoolLimit(date)&&
     problems.length===5&&problems.every(q=>q.step<=cap)&&new Set(problems.map(expression)).size===5;
 }
+const validScore=(s:Score)=>!!s&&int(s.total)&&int(s.correct,s.total)&&int(s.solo,s.correct);
+function validTrend(points:ReviewPoint[]) {
+  if(!Array.isArray(points)||points.length>trendLimit)return false;
+  for(const p of points){
+    if(!p||!day(p.day)||!validScore(p.before)||!Array.isArray(p.units)||
+       !p.units.length||p.units.length>5)return false;
+    let count=0;
+    const steps=new Set<number>();
+    for(const u of p.units){
+      if(!u||!validStep(u.step)||steps.has(u.step)||!validScore(u.before)||!validScore(u.added)||
+         u.before.total>p.before.total||!u.added.total||u.added.total>5)return false;
+      count+=u.added.total;
+      steps.add(u.step);
+    }
+    if(count>5)return false;
+  }
+  return true;
+}
 function validStudy(study:Study) {
   if(!Array.isArray(study.scores)||study.scores.length!==levels.length||
-    !study.scores.every(s=>int(s.total)&&int(s.correct,s.total)&&int(s.solo,s.correct))||
+    !study.scores.every(validScore)||
     !Array.isArray(study.mistakes))return false;
   const seen=new Set<string>(),remaining=study.scores.map(s=>s.total-s.correct);
   for(const m of study.mistakes){
@@ -76,6 +95,9 @@ export function parse(raw: string): Player | undefined {
     if (p.mixClears!==undefined&&!int(p.mixClears))return;
     if (p.drillClears!==undefined&&!int(p.drillClears))return;
     if (p.study!==undefined&&!validStudy(p.study))return;
+    // A damaged optional chart can be rebuilt from retained reports without
+    // losing the ledger, rewards, or paused work.
+    if(p.study?.trend!==undefined&&!validTrend(p.study.trend))delete p.study.trend;
     if (v.sequence!==undefined&&(!bool(v.sequence)||v.sequence&&v.fixed!==-1))return;
     if (!validStep(v.limit) || !int(v.fixed,v.limit,-1) || !bool(v.sound) || !int(v.volume,100)
       || !['system','full','less'].includes(v.motion)) return;

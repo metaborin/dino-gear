@@ -2,41 +2,52 @@ import { dateLabel } from './calendar.js';
 import { equation, levels } from './math.js';
 import { shortUnit } from './modes.js';
 import { canPractice, focusTopics, inScope, rate, studyOf, totals } from './study.js';
+import { historyOf } from './trends.js';
+import { trendView } from './trendView.js';
 import { button as b, disabled, statusBar, svg } from './ui.js';
-export const defaultFilter = () => ({ tab: 'scores', step: -1, show: 'all', page: 0 });
+export const defaultFilter = () => ({ tab: 'scores', step: -1, show: 'all', page: 0, selected: 0, metric: 'correct' });
 export const pageSize = 8;
-export function recordLinks(study, tab) {
+export function recordLinks(p, tab, study = studyOf(p), history = historyOf(p, study)) {
     const sum = totals(study);
     const open = study.mistakes.filter(m => !m.solved).length;
     const link = (key, icon, label, number, note) => b('records-' + key, `<span>${svg(icon)}${label}</span><strong>${number}</strong><small>${note}</small>${svg('next')}`, 'record-link ' + key, `aria-label="${label}　${number}　${note}" ${tab ? 'aria-pressed="' + (tab === key) + '"' : ''}`);
     return `<nav class="record-links" aria-label="成績と復習">
-    ${link('scores', 'chart', '単元ごとの正答率', rate(sum), sum.total ? `全体で ${sum.correct} / ${sum.total}問` : 'まだ解答なし')}
+    ${link('scores', 'chart', '単元ごとの正答率', rate(sum, 'correct', true), sum.total ? `ヒントなし ${rate(sum, 'solo', true)}` : 'まだ解答なし')}
     ${link('errors', 'replay', '間違えた問題', study.mistakes.length + '式', '復習待ち ' + open + '式')}
+    ${link('trend', 'trend', '復習のグラフ', history.length + '回', '正答率の変化')}
   </nav>`;
 }
-function scoreList(p, study) {
+function scoreLine(s, key, label) {
+    return `<span class="score-line ${key}">
+    <span>${label}</span>
+    <span class="accuracy-bar" aria-hidden="true"><i style="width:${s[key] * 100 / s.total}%"></i></span>
+    <strong>${rate(s, key, true)}</strong><small>${s[key]} / ${s.total} 問</small>
+  </span>`;
+}
+function scoreList(p, study, history) {
+    const tracked = new Set(history.flatMap(h => h.units.map(u => u.step)));
     const recommended = focusTopics(p, study).slice(0, 3);
     const counts = levels.map(() => 0);
     for (const m of study.mistakes)
         counts[m.problem.step]++;
     const rows = study.scores.map((s, i) => {
         const available = canPractice(p, i, study), name = shortUnit(i);
-        const percent = rate(s);
-        const stat = s.total ? `<span class="score-line"><strong>${percent}</strong><span>${s.correct} / ${s.total} 問</span></span>
-      <span class="accuracy-bar" aria-hidden="true"><i style="width:${s.correct / s.total * 100}%"></i></span>` : '<span class="unscored">未解答</span>';
+        const stat = s.total ? scoreLine(s, 'correct', '正答率') + scoreLine(s, 'solo', 'ヒントなし') : '<span class="unscored">未解答</span>';
+        const graph = tracked.has(i) ? b('records-trend-' + i, svg('trend') + 'グラフ', 'trend-link', `aria-label="${name}の復習グラフ"`) : '';
         const incorrect = counts[i] ? b('records-errors-' + i, '間違い ' + counts[i] + '式' + svg('next'), 'error-link', `aria-label="${name}の間違えた問題 ${counts[i]}式"`) : '';
         const focus = recommended.includes(i);
         const start = available ? b('drill-unit-' + i, svg('play') + '５問復習', 'study-go', `aria-label="${name}を５問復習"`) :
             `<span class="muted">${i > p.settings.limit ? '上限外' : '—'}</span>`;
-        return `<li class="score-row${focus ? ' suggested' : ''}">
-      <div class="record-name"><b>${name}</b>${focus ? '<small>おすすめ</small>' : ''}</div>
+        return `<li class="score-row${focus ? ' suggested' : ''}${s.total ? '' : ' empty'}">
+      <div class="record-name"><b>${name}</b>${focus ? '<small>おすすめ</small>' : ''}${graph}</div>
       <div class="record-score">${stat}</div>
       <div class="record-errors">${incorrect}</div>
       <div class="record-go">${start}</div></li>`;
     }).join('');
     const sum = totals(study);
     return `<div class="records-heading"><h2>単元ごとの正答率</h2>${b('review', svg('replay') + 'ふくしゅうへ', 'study-go')}</div>
-    <p class="description">最初に答えたときの正解数と解答数を表示します。${sum.total ? `正解した${sum.correct}問のうち、ヒントなしで解けたのは${sum.solo}問です。` : '問題に答えると、ここに記録されます。'}</p>
+    <p class="description">答えた問題のうち、１回目に正解した割合です。「正答率」はヒントを使った正解を含みます。「ヒントなし」はヒントを見ずに正解した分です。</p>
+    ${sum.total ? `<div class="score-summary"><b>全単元</b><div class="record-score">${scoreLine(sum, 'correct', '正答率')}${scoreLine(sum, 'solo', 'ヒントなし')}</div></div>` : ''}
     <ul class="score-list">${rows}</ul>
     <details class="record-help"><summary>正答率とおすすめの見方</summary>
       <p>最初に答えて正解した数を、答えた問題数で割った割合です。ヒントを使ったあとの初回正解も含めます。その場で答え直しても１問として数え、新しい復習で答えたら別の１問になります。</p>
@@ -83,11 +94,11 @@ function errorList(p, study, f) {
     <p class="record-foot">更新前の記録には、練習を終えた日を表示します。入力した答えや日付が残っていない場合もあります。</p>`;
 }
 export function records(p, f) {
-    const study = studyOf(p);
+    const study = studyOf(p), history = historyOf(p, study);
     return statusBar('学習記録', b('home', svg('home') + 'ホーム', 'quiet'), 'parent', '戻る') + `
-    <div class="family records">${recordLinks(study, f.tab)}
-      ${f.tab === 'scores' ? scoreList(p, study) : errorList(p, study, f)}
-      <p class="record-foot">この端末で確認できる記録の累計です。更新前の履歴は、残っている範囲で集計しています。</p>
+    <div class="family records">${recordLinks(p, f.tab, study, history)}
+      ${f.tab === 'scores' ? scoreList(p, study, history) : f.tab === 'trend' ? trendView(p, study, history, f) : errorList(p, study, f)}
+      <p class="record-foot">この端末に保存された記録を表示しています。更新前の履歴は、残っている範囲で集計しています。</p>
       ${b('parent', svg('back') + 'おうちの方へ戻る', 'return-parent')}
     </div>`;
 }

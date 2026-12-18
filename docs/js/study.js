@@ -1,13 +1,14 @@
 import { answer, expression, levels, pick, pool, range, shuffle } from './math.js';
 import { practiceNeeds } from './adaptive.js';
-export function rate(s) {
+export function rate(s, metric = 'correct', decimal = false) {
     if (!s.total)
         return '—';
-    const n = Math.round(s.correct / s.total * 100);
-    if (n === 100 && s.correct < s.total)
-        return '99%超';
-    if (!n && s.correct)
-        return '1%未満';
+    const factor = decimal ? 10 : 1;
+    const n = Math.round(s[metric] * 100 * factor / s.total) / factor;
+    if (n === 100 && s[metric] < s.total)
+        return decimal ? '99.9%超' : '99%超';
+    if (!n && s[metric])
+        return decimal ? '0.1%未満' : '1%未満';
     return n + '%';
 }
 export const sameProblem = (a, b) => a.step === b.step && expression(a) === expression(b);
@@ -30,6 +31,16 @@ function add(study, problem, correct, solo, day, guess) {
     study.mistakes.unshift({ problem: { ...problem }, count: (previous?.count ?? 0) + 1, solved: false,
         ...(day ? { day } : {}), ...(guess === undefined ? {} : { guess }) });
 }
+// First submitted answer. A hint alone is not a mistake, and a worked
+// example with no answer (or an unknown legacy result) has no denominator.
+export function firstAnswer(r) {
+    if (r.wrong)
+        return 'wrong';
+    if (r.outcome === 'self')
+        return 'solo';
+    if (r.outcome === 'help' && r.wrong === 0)
+        return 'help';
+}
 // Import only known first attempts from the old, rolling 30-set log. Helpers
 // and worked examples used to include both missed and unattempted questions.
 // Never count a finished set twice while its reward is still on screen.
@@ -40,12 +51,11 @@ export function studyOf(p) {
     const solo = new Set();
     const key = (q) => q.step + ' ' + expression(q);
     const restore = (r, day) => {
-        if (r.outcome === 'self')
+        const outcome = firstAnswer(r);
+        if (outcome === 'solo')
             solo.add(key(r.problem));
-        if (r.wrong)
-            add(study, r.problem, false, false, day);
-        else if (r.outcome === 'self' || (r.outcome === 'help' && r.wrong === 0))
-            add(study, r.problem, true, r.outcome === 'self', day);
+        if (outcome)
+            add(study, r.problem, outcome !== 'wrong', outcome === 'solo', day);
     };
     for (const r of [...p.reports].reverse())
         for (const v of r.results)
@@ -95,8 +105,9 @@ export function solvedCount(p, results) {
     const { mistakes } = studyOf(p);
     return results.filter(r => r.outcome === 'self' && mistakes.some(m => m.solved && sameProblem(m.problem, r.problem))).length;
 }
-export function totals(study) {
-    return study.scores.reduce((all, s) => ({
+export const totals = (study) => sumScores(study.scores);
+export function sumScores(scores) {
+    return scores.reduce((all, s) => ({
         total: all.total + s.total, correct: all.correct + s.correct, solo: all.solo + s.solo
     }), { total: 0, correct: 0, solo: 0 });
 }

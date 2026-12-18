@@ -2,6 +2,7 @@ import { answer, choose, expression, levels, options, warmup } from './math.js';
 import { localDay, schoolLimit } from './calendar.js';
 import { mixPlan, mixQuestions, mixReview } from './adaptive.js';
 import { drillQuestions, recordAttempt, sameProblem } from './study.js';
+import { recordReview } from './trends.js';
 export { localDay } from './calendar.js';
 import { goals, members, regionOf, regions, roster, weight } from './islands.js';
 export function newPlayer() {
@@ -251,6 +252,7 @@ function closeMission(p, m, day) {
         }
     }
     p.reports.unshift(report);
+    recordReview(p);
     p.reports.length = Math.min(p.reports.length, 30);
     return report;
 }
