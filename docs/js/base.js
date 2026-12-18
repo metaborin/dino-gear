@@ -1,10 +1,10 @@
 import { actor, goals, grades, members, rarities, rarity, regionOf, regions, regionSize, roster, zones } from './islands.js';
 import { equation, expression } from './math.js';
-import { clears, companionRank, cores, duplicateCores, equipped, focus, getCard, guarantee, isClear, nextRegion, remaining, stars, trainee, unfinished } from './session.js';
+import { byDate, clears, companionRank, continuation, cores, duplicateCores, equipped, focus, getCard, guarantee, isClear, nextRegion, remaining, stars, trainee } from './session.js';
 import { button as b, claw, core, face, glow, image, logo, meter, pad, pass, portrait, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
 import { path, startWords } from './path.js';
 import { crew, progress } from './training.js';
-import { shortUnit, unitButton } from './modes.js';
+import { mixButton, shortUnit, todayScope, unitButton } from './modes.js';
 export { growth, team } from './training.js';
 const chooseStar = () => b('heroes', svg('crown') + '<b>しゅやく<span>を えらぶ</span></b>', 'swap-hero', 'aria-label="しゅやくを えらぶ"');
 const rank = (card) => card ? ['base', 'silver', 'gold'][companionRank(card)] : 'locked';
@@ -18,16 +18,18 @@ export function soundSwitch(p) {
     return b('sound', svg(on ? 'speaker' : 'mute') + 'おと ' + (on ? 'オン' : 'オフ'), 'sound', `aria-pressed="${on}"`);
 }
 export function home(p, animated) {
-    const active = p.active ?? unfinished(p, -1);
+    const active = continuation(p);
     const unit = trainee(p, p.hero), starCount = stars(unit);
     const star = actor(p.gear, p.hero, equipped(p, p.hero));
     const ally = getCard(p), n = p.cards.length, tickets = p.queue.length;
     const done = active?.results.length ?? 0, complete = !!active && isClear(active);
-    const topic = shortUnit(active?.step ?? focus(p));
+    const normal = byDate(p);
+    const topic = active ? shortUnit(active.mixDay ? active.current.problem.step : active.step) : normal ? todayScope(p) : shortUnit(focus(p));
+    const offerMix = !!active || !normal;
     const line = complete ? '５もん できた！' : done ? 'あと ' + (5 - done) + 'もん！' : topic;
     const goal = complete ? 'ごほうび ゲット！' : done ? topic : `５もんで ${pass} ガチャけん！`;
     const team = ally ? b('card-' + ally.id, portrait(ally.id, animated, false, 'portrait', ally.gear) + `<span>おとも<b>${roster[ally.id][1]}</b></span>`, 'companion ' + rank(ally)) : '';
-    const primary = b('start', svg('play') + startWords(p), 'primary launch');
+    const primary = b('start', svg(!offerMix ? 'dice' : 'play') + startWords(p), 'primary launch');
     return `<section class="hero">
     <div class="scene">${reel(p.gear, animated, p.hero, equipped(p, p.hero))}${glow(starCount)}</div>
     <div class="homecopy">${logo}
@@ -35,7 +37,7 @@ export function home(p, animated) {
         <div class="location">${done ? path(done, false) : svg('book')}<span>${line}</span></div>
         <h2>${goal}</h2>
       </div>
-      <div class="startrow">${primary}${unitButton()}</div>
+      <div class="startrow${offerMix ? ' has-mix' : ''}">${primary}${offerMix ? mixButton() : ''}${unitButton()}</div>
     </div>
     ${b('roar', `<span class="pilot ${star.short.length > 7 ? 'long-name' : ''}">${starCount ? starBadge(starCount) : claw}<b>${star.short}</b><small>${svg('burst')}ほえる</small></span>`, 'dino-touch', `aria-label="${star.name}が ほえる"`)}
     ${team}${soundSwitch(p)}
@@ -72,15 +74,16 @@ export function results(p, r, animated) {
     ${b('again', svg('replay') + 'もういちど ほえる', 'replay', `aria-label="${actor(p.gear, p.hero, equipped(p, p.hero)).name}が もういちど ほえる"`)}
   </section>
   <div class="rewards">
-    <div class="prize-copy"><h2>${r.manual ? `<span>${shortUnit(r.step)}</span>　` : ''}<span>ごほうび ゲット！</span></h2>
+    <div class="prize-copy"><h2>${r.mixDay ? '<span>おまかせ</span>　' : r.manual ? `<span>${shortUnit(r.step)}</span>　` : ''}<span>ごほうび ゲット！</span></h2>
     <div class="gain">${gains.map(item => `<b>${item}</b>`).join('')}</div><p>${praise}</p></div>
-    <div class="actions play-more">
-      ${p.queue.length ? b('hangar', pass + 'ガチャへ', 'primary') : b('book', 'ずかんへ', 'primary')}
-      ${b('repeat', 'もう５もん' + svg('next'), 'secondary', repeat ? `aria-label="${shortUnit(r.step)}を もう５もん"` : '')}
-      ${b(trainees.length ? 'growth-' + trainees[0] : 'growth-rex', core + 'そだてる', 'quiet')}
-      ${b('rest', 'おしまい', 'quiet')}
+    <nav class="actions play-more" aria-label="つぎは どうする？">
+      ${b('home', svg('home') + 'ホームへ', 'result-home', 'aria-label="ホームへ もどる"')}
+      ${b('repeat', 'もう５もん' + svg('next'), 'primary', repeat ? `aria-label="${shortUnit(r.step)}を もう５もん"` : r.mixDay ? 'aria-label="おまかせを もう５もん"' : '')}
+      ${p.queue.length ? b('hangar', pass + 'ガチャへ', 'secondary') : b('book', 'ずかんへ', 'secondary')}
+      ${b(trainees.length ? 'growth-' + trainees[0] : 'growth-rex', core + 'そだてる', 'secondary')}
       ${unitButton()}
-    </div>
+      ${b('rest', 'おしまい', 'quiet')}
+    </nav>
   </div>`;
 }
 function habitats(p, z, drawing = false) {

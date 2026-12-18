@@ -168,25 +168,28 @@ export function fx(kind, settings, param = 0, tier = 0) {
             note(320, 1750, 1.47, .61, 1.14, 'noise');
             note(126, 550, 1.08, .18, 1.18, 'triangle');
             break;
-        case 'pod': {
-            const duration = [2, 2.25, 2.5, 3][tier];
-            const open = duration * .61;
-            note(152, 1743, open, .19, 0, 'triangle');
-            for (let i = 0; i < 14; i++)
-                note(620 + i * 39, 334, .1, .11, Math.pow(i / 14, .69) * open * .91, 'noise');
-            if (tier) {
-                const notes = tier === 3 ? [294, 370, 440, 587, 740, 880, 1175, 1480] :
-                    tier === 2 ? [330, 392, 494, 659, 784, 988] : [440, 554, 659, 880];
-                notes.forEach((hz, i) => note(hz, hz, .66, .124, (i + .55) * open / notes.length));
-                if (tier >= 2)
-                    note(98, 196, open + .25, .2, 0, 'triangle');
-                if (tier === 3)
-                    note(147, 294, open + .29, .14, .26, 'triangle');
-            }
-            note(1321, 115, .7, .52, open, 'noise');
-            note(400, 75, .4, .31, open);
+        case 'pod':
+            // The first charge is the same for every draw.
+            note(152, 786, .74, .18, 0, 'triangle');
+            for (let i = 0; i < 8; i++)
+                note(620 + i * 39, 334, .095, .095, Math.pow(i / 8, .69) * .68, 'noise');
+            note(392, 523, .42, .07, .28);
+            break;
+        case 'promote': {
+            const chord = param === 3 ? [587, 740, 880, 1175, 1480, 1760] :
+                param === 2 ? [494, 622, 740, 988, 1245] : [392, 494, 587, 784];
+            note(180, 580 + param * 230, .34, .16, 0, 'triangle');
+            note(387, 1550, .33, .13, 0, 'noise');
+            chord.forEach((hz, i) => note(hz, hz, .53, .128, .045 + .071 * i));
+            if (param === 3)
+                note(147, 294, .83, .16, .12, 'triangle');
+            break;
+        }
+        case 'open': {
+            note(1321, 115, .7, .52, 0, 'noise');
+            note(400, 75, .4, .31);
             for (let i = 0; i < 7; i++)
-                note(523 * Math.pow(2, i / 4), 528 * Math.pow(2, i / 4), .65, .089, open + .02 + i * .055);
+                note(523 * Math.pow(2, i / 4), 528 * Math.pow(2, i / 4), .65, .089, .02 + i * .055);
             break;
         }
     }

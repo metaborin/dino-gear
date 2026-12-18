@@ -88,6 +88,7 @@ test('carry and borrow never include an easier warmup, and avoid the preceding s
 });
 test('switching topics parks the whole exercise including hint, partial number and an answered question',()=>{
   let p=newPlayer();
+  p.settings.sequence=true;
   const usual=start(p,day);
   hint(usual.current);
   const saved=structuredClone(usual);
@@ -254,6 +255,7 @@ test('an answered fifth question is paid exactly once, through another tab, relo
 
 test('the published daily format migrates once, including old tickets, a completed set, gear and support days',()=>{
   const old=newPlayer();
+  old.settings.sequence=true;
   for(let i=1;i<=20;i++){
     const date='2026-10-'+String(i).padStart(2,'0');
     const m=start(old,date,()=>.56);
@@ -264,6 +266,7 @@ test('the published daily format migrates once, including old tickets, a complet
     if(i<=15)drawId(old,i-1);
     if(i===1)old.ally=0;
   }
+  delete old.settings.sequence;
   old.version=1;
   delete old.power;delete old.repeats;delete old.paused;
   old.queue=old.queue.slice(0,3);

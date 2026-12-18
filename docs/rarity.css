@@ -199,3 +199,24 @@
  .tier-tabs{gap:7px}
  .tier-tabs button{font-size:13px;padding:.37em .56em}
 }
+
+/* The bezel, four indicators and name all follow the current animation step. */
+#cinema.pod{container-type:inline-size;transition:border-color .18s ease,box-shadow .24s ease}
+#cinema.pod.rank0,.rank-meter i.rank0{--rim:#ffae49;--shine:#ff912e;--rank-ink:#ffdf8f}
+#cinema.pod .movie-label{align-items:end;padding:10% 4% 4%;background:linear-gradient(transparent,#03112ad9 58%,#020c1afc)}
+#cinema.pod .movie-label h2{display:grid;gap:.21em .38em;align-items:center;
+ grid-template-columns:auto 1fr;line-height:1.15;font-size:clamp(19px,5.95cqw,44px)}
+#cinema.pod .movie-label h2 b{grid-column:1/-1;white-space:nowrap;font-weight:1000;text-shadow:0 .07em #03162b,0 0 14px var(--tint)}
+#cinema.pod .movie-label h2 small{color:#fff;font-size:.57em;text-shadow:0 1px 4px #021327;white-space:nowrap}
+#cinema.pod .rank-meter{display:flex;gap:.34em;align-items:center;padding:.13em .14em}
+#cinema.pod .rank-meter i{position:relative;width:.46em;aspect-ratio:1;transform:rotate(45deg);
+ background:#142b42;border:.055em solid #8195b1;border-radius:16%}
+#cinema.pod .rank-meter i.lit{background:linear-gradient(135deg,#fff,var(--rim) 50%,var(--shine));border-color:#fffaf0;
+ box-shadow:0 0 .35em var(--shine)}
+#cinema.pod:not(.rank0) .movie-label h2 :is(b,small){animation:boost-title .34s ease-out both;transform-origin:left bottom}
+#cinema.pod .movie-label button{padding-inline:.69em;min-height:44px;font-size:clamp(14px,4cqw,20px)}
+@keyframes boost-title{
+ 0%{opacity:.4;transform:translateY(.25em) scale(.87)}
+ 53%{opacity:1;transform:scale(1.09)}
+ 100%{transform:none}
+}

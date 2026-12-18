@@ -193,7 +193,7 @@ test('the home and training selectors find the same owned friends by rarity with
   assert.deepEqual(p,before);
 });
 
-test('every tier has a separate opening, poster, preview and accessible card text even with motion reduced',()=>{
+test('each successive promotion adds one beat before the opening, and the final card stays accessible with motion reduced',()=>{
   const seen=new Set(),p=tickets(1),before=structuredClone(p);
   const page=parents(p,'',0,0);
   for(const [i,tier] of rarities.entries()){
@@ -201,7 +201,7 @@ test('every tier has a separate opening, poster, preview and accessible card tex
     const clip=readFileSync('docs/media/'+file+'.mp4');
     const header=clip.indexOf('mvhd');
     assert.ok(header>0&&clip.indexOf('avc1')>0);
-    assert.equal(clip.readUInt32BE(header+20)/clip.readUInt32BE(header+16),[2,2.25,2.5,3][i]);
+    assert.equal(clip.readUInt32BE(header+20)/clip.readUInt32BE(header+16),[2,2.75,3.5,4.25][i]);
     assert.ok(page.includes('data-go="preview-pod-'+i+'"'));
     for(const ext of ['.webp','.mp4'])seen.add(createHash('sha256').update(readFileSync('docs/media/'+file+ext)).digest('hex'));
     const id=rarity.indexOf(i);
@@ -217,4 +217,26 @@ test('every tier has a separate opening, poster, preview and accessible card tex
   assert.equal(hangar(p).match(/data-go="area-/g).length,6);
   assert.equal(gallery(p,5,false).match(/data-go="zone-/g).length,6);
   assert.match(detail(p,35,false,false),/この ガチャへ/);
+});
+
+test('the four H.264 movies share the actual pictures until the rank diverges',()=>{
+  // Video only, one track, one sample per frame. Compare the encoded samples
+  // (mdat) up to each 18-frame keyframe, excluding the per-file metadata.
+  const clips=['pod','pod-rare','pod-super','pod-legend'].map((name,i)=>{
+    const file=readFileSync('docs/media/'+name+'.mp4');
+    const table=file.indexOf('stsz'),data=file.indexOf('mdat')+4;
+    assert.ok(table>0&&data>table);
+    assert.equal(file.readUInt32BE(table+8),0);
+    const count=file.readUInt32BE(table+12);
+    assert.equal(count,48+18*i);
+    const lengths=Array.from({length:count},(_,j)=>file.readUInt32BE(table+16+j*4));
+    const bytes=n=>lengths.slice(0,n).reduce((a,b)=>a+b,0);
+    assert.equal(data+bytes(count),file.length);
+    return n=>file.subarray(data,data+bytes(n));
+  });
+  for(let i=0;i<3;i++){
+    const until=18*(1+i);
+    assert.ok(clips[i](until).equals(clips[i+1](until)));
+    assert.ok(!clips[i](until+1).equals(clips[i+1](until+1)));
+  }
 });

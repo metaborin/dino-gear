@@ -28,6 +28,8 @@ test('home, instructions and the empty capsule room always offer the same next a
       assert.ok(text(content).includes(expected));
     }
   };
+  launch('おまかせ ５もん');
+  p.settings.sequence=true;
   launch('５もん はじめる');
   assert.ok(!actions(home(p,false)).includes('heroes'));
   assert.equal(howto(p).match(/<li>/g).length,3);

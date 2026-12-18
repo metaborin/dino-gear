@@ -1,4 +1,5 @@
-import { actor, rarities, zones } from './islands.js';
+import { actor, zones } from './islands.js';
+import { podDuration, podFile, podOpensAt, podRankAt, podTitle } from './capsule.js';
 import { fx, prepareCall, silence } from './sound.js';
 import { svg } from './ui.js';
 const dialog = document.querySelector('#cinema');
@@ -74,29 +75,58 @@ export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
     video.muted = video.defaultMuted = true;
     video.playsInline = true;
     video.disablePictureInPicture = true;
-    const stillName = pod ? (tier ? 'pod-' + rarities[tier].key : 'pod') : rescue ? 'zone' + gear : file;
+    const stillName = pod ? 'pod' : rescue ? 'zone' + gear : file;
     video.poster = './media/' + (fitting ? actor(0, gear, tier - 1).file : stillName) + '.webp';
-    const src = pod || rescue ? stillName : file + '-' + (buddy ? 'roar' : kind);
+    const src = pod ? podFile(tier) : rescue ? stillName : file + '-' + (buddy ? 'roar' : kind);
     video.src = './media/' + src + '.mp4';
-    dialog.className = kind + (pod ? ' rank' + tier : fitting ? ' buddy' : '');
+    dialog.className = kind + (pod ? ' rank0' : fitting ? ' buddy' : '');
     panel.replaceChildren(video);
-    caption.innerHTML = rescue ? zones[gear] : pod ? (tier ? rarities[tier].name + '！' : 'カプセル オープン！') : cries ? name + ' <span>' + cry + '</span>' : name + '<span>に しんか！</span>';
+    caption.innerHTML = rescue ? zones[gear] : pod ? podTitle(-1) : cries ? name + ' <span>' + cry + '</span>' : name + '<span>に しんか！</span>';
     skip.innerHTML = 'とばす' + svg('next');
     dialog.showModal();
+    let phase = -1, opened = false, frame = 0, fallback = 0;
     const playSound = () => {
         if (started || !active)
             return;
         started = true;
-        fx(rescue ? 'arrive' : kind, s, gear, tier);
+        if (pod)
+            fx('pod', s);
+        else
+            fx(rescue ? 'arrive' : kind, s, gear, tier);
     };
-    const timeout = window.setTimeout(() => finish(), 7000);
-    let fallback = 0;
+    // Drive the meter from decoded playback. A slow connection or paused tab
+    // must not reveal the final rarity while the orange capsule is still on screen.
+    const showPhase = (elapsed) => {
+        const visible = podRankAt(tier, elapsed);
+        if (visible > phase) {
+            phase = visible;
+            dialog.className = 'pod rank' + phase;
+            caption.innerHTML = podTitle(phase);
+            if (fallback)
+                panel.innerHTML = `<img src="./media/${podFile(phase)}.webp" alt="">`;
+            if (phase > 0)
+                fx('promote', s, phase);
+        }
+        if (!opened && elapsed >= podOpensAt(tier)) {
+            opened = true;
+            fx('open', s);
+        }
+    };
+    const watch = () => {
+        if (!active || !pod || fallback)
+            return;
+        showPhase(video.currentTime);
+        if (!opened)
+            frame = requestAnimationFrame(watch);
+    };
+    const timeout = window.setTimeout(() => finish(), pod ? 10000 : 7000);
     finish = (cancel = false) => {
         if (!active)
             return;
         active = false;
         clearTimeout(timeout);
         clearTimeout(fallback);
+        cancelAnimationFrame(frame);
         video.onended = video.onerror = video.onplaying = null;
         video.pause();
         video.removeAttribute('src');
@@ -112,12 +142,39 @@ export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
     const fail = () => {
         if (!active || fallback)
             return;
+        cancelAnimationFrame(frame);
         playSound();
-        panel.innerHTML = `<img src="./media/${stillName}.webp" alt="">`;
-        fallback = window.setTimeout(() => finish(), pod ? 1900 : 2430);
+        const position = video.currentTime || 0;
+        video.onerror = video.onended = video.onplaying = null;
+        video.pause();
+        if (!pod) {
+            panel.innerHTML = `<img src="./media/${stillName}.webp" alt="">`;
+            fallback = window.setTimeout(() => finish(), 2430);
+            return;
+        }
+        // Static posters also climb one step at a time if video decoding fails.
+        panel.innerHTML = `<img src="./media/${podFile(phase)}.webp" alt="">`;
+        const began = performance.now() - position * 1000;
+        const tick = () => {
+            if (!active)
+                return;
+            const elapsed = (performance.now() - began) / 1000;
+            showPhase(elapsed);
+            if (elapsed >= podDuration(tier)) {
+                finish();
+                return;
+            }
+            fallback = window.setTimeout(tick, 45);
+        };
+        fallback = window.setTimeout(tick, 45);
     };
     video.onended = () => finish();
-    video.onplaying = playSound;
+    video.onplaying = () => {
+        playSound();
+        cancelAnimationFrame(frame);
+        if (pod)
+            watch();
+    };
     video.onerror = fail;
     void video.play().catch(fail);
 }

@@ -40,6 +40,7 @@ function finish(p,d=0,grades=[]) {
 
 test('first lesson is one small composition set, with a transfer question after help',()=>{
   const p=newPlayer();
+  p.settings.sequence=true;
   const m=start(p,date(0),random);
   assert.equal(m.step,0);
   assert.equal(m.current.choices.length,3);
@@ -118,6 +119,7 @@ test('all-model rounds earn ordinary rewards, using the date of the fifth answer
 });
 test('all steps advance on repeated mastery, respect a lower limit and fixed exercise range',()=>{
   let p=newPlayer();
+  p.settings.sequence=true;
   for(let i=0;i<10;i++){
     assert.equal(focus(p),i);
     finish(p,i);
@@ -139,6 +141,7 @@ test('all steps advance on repeated mastery, respect a lower limit and fixed exe
 });
 test('two passes must be consecutive and include an unassisted last answer',()=>{
   const p=newPlayer();
+  p.settings.sequence=true;
   finish(p);
   finish(p,1,['self','self','self','self','help']);
   assert.equal(p.stage,0);
@@ -147,6 +150,7 @@ test('two passes must be consecutive and include an unassisted last answer',()=>
 });
 test('review selection prioritizes modeled solutions, older attempts and the selected range',()=>{
   const p=newPlayer();
+  p.settings.sequence=true;
   p.stage=7;
   const original=pool(6)[8],other=pool(6)[5],older=pool(7)[1];
   p.reviews=[

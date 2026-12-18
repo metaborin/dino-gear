@@ -1,8 +1,9 @@
 import {actor,rarities,rarity,regionOf,regions,roster} from './islands.js';
 import {reading} from './math.js';
+import {localDay} from './calendar.js';
 import {
   advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level,
-  equipped, nextRegion, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear, type Exercise
+  equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startMix, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
 import {Notebook,key} from './storage.js';
@@ -30,7 +31,7 @@ let spoken=false,walking=false;
 let modelStep:number|null=null;
 let modelTimer=0, toastTimer=0, lockUntil=0, hintGuard=0;
 let cache='オフライン用のデータを確認しています。初回は通信が必要です。';
-let serial=0;
+let serial=0,screenDay=localDay();
 
 function showToast(text:string) {
   clearTimeout(toastTimer);
@@ -81,7 +82,7 @@ function lesson(): Lesson {
   };
 }
 function render(focusAction='',placed=false) {
-  serial++;
+  serial++;screenDay=localDay();
   release(); warning();
   const moving=motion(p.settings);
   document.documentElement.classList.toggle('reduced',!moving);
@@ -320,12 +321,12 @@ function handle(action:string,keyboard=false) {
       moveLock();
       break;
     }
-    case 'start': case 'unit': case 'repeat': {
-      const last=p.reports[0];
+    case 'start': case 'unit': case 'repeat': case 'mix': case 'resume': {
       const route=arg==='normal'?-1:Number(arg);
       const m=cmd==='unit'?startUnit(p,route):
-        cmd==='repeat'&&!p.active&&last?.manual&&last.step<=p.settings.limit?
-          startUnit(p,last.step):start(p);
+        cmd==='mix'?startMix(p):
+        cmd==='resume'?resume(p,Number(arg)):
+        cmd==='repeat'?repeatSet(p):start(p);
       if (!m||!save()) return;
       if (isClear(m)) { solve('next',keyboard); return; }
       fx('start',p.settings);go('lesson');break;
@@ -442,7 +443,7 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
+  const guarded=['mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
     void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);
@@ -495,7 +496,10 @@ stage.addEventListener('change',e=>{
       s.limit=value;
       if (s.fixed>value) s.fixed=value;
       break;
-    case 'fixed': s.fixed=value;break;
+    case 'fixed':
+      if (value===-2) {s.fixed=-1;s.sequence=true;}
+      else {s.fixed=value;delete s.sequence;}
+      break;
     case 'stage': p.stage=value;break;
     case 'audio':
       s.sound=!!value;silence();
@@ -508,16 +512,36 @@ stage.addEventListener('change',e=>{
   }
   if (!save()) return;
   if (el.id==='volume') return;
+  redrawInPlace(el.id);
+});
+// Keep an expanded timetable (and any history being compared) visible when
+// the family adjusts the limit or the date changes while reading the page.
+function redrawInPlace(control?:string) {
+  const open=[...stage.querySelectorAll('details')].map(node=>node.open);
   const y=window.scrollY;
   render();
-  document.getElementById(el.id)?.focus({preventScroll:true});
+  [...stage.querySelectorAll('details')].forEach((entry,i)=>{entry.open=!!open[i];});
+  if(control)document.getElementById(control)?.focus({preventScroll:true});
   window.scrollTo(0,y);
-});
+}
 window.addEventListener('storage',e=>{if (e.key===key || e.key===null) fresh();});
-window.addEventListener('pageshow',fresh);
+// A tablet can sit on home overnight. Update the displayed range when
+// the local date changes, without disturbing a problem already in progress.
+function refreshDate(){
+  if (document.hidden||playing()||screenDay===localDay()||!['home','parent','units'].includes(screen))return;
+  redrawInPlace();
+}
+function nextDay(){
+  const date=new Date();
+  date.setHours(24,0,0,100);
+  window.setTimeout(()=>{refreshDate();nextDay();},Math.max(100,date.getTime()-Date.now()));
+}
+nextDay();
+window.addEventListener('pageshow',()=>{fresh();refreshDate();});
+window.addEventListener('focus',refreshDate);
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {silence();pauseLoops();}
-  else {fresh();resumeLoops();}
+  else {fresh();refreshDate();resumeLoops();}
 });
 reduced.addEventListener('change',()=>{if (p.settings.motion==='system'&&!playing()) render();});
 

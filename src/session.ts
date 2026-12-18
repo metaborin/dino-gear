@@ -3,10 +3,12 @@ import {
   type Outcome, type Problem, type Random, type Result
 } from './math.js';
 
+import {localDay,mixQuestions,schoolLimit} from './calendar.js';
+export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
 export type Settings = {
-  limit: number; fixed: number;
+  limit: number; fixed: number; sequence?: boolean;
   sound: boolean; volume: number; motion: 'system' | 'less' | 'full';
 };
 export type Exercise = {
@@ -15,12 +17,12 @@ export type Exercise = {
 };
 export type Mission = {
   id: number; slot: number; step: number; intro: boolean; gentle: boolean;
-  tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean;
+  tasks: Problem[]; results: Result[]; current: Exercise; manual?: boolean; mixDay?: string;
 };
 export type Review = { problem: Problem; priority: 'help' | 'model'; age: number };
 export type Report = {
   id: number; day: string; slot: number; step: number; results: Result[];
-  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean;
+  ally: number; first: boolean; core: boolean; ticket: boolean; trained?: number[]; manual?: boolean; mixDay?: string;
 };
 export type Ticket = { day: string; problem: Problem };
 export type Card = Ticket & {
@@ -29,7 +31,7 @@ export type Card = Ticket & {
   power: number; used: number; gear: number;
 };
 export type Player = {
-  version: 3; revision: number; nextId: number;
+  version: 3; revision: number; nextId: number; mixClears?: number;
   power: number; repeats: number; paused: Mission[]; habitat?: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
   reviews: Review[]; reports: Report[]; active?: Mission;
@@ -45,11 +47,7 @@ export function newPlayer(): Player {
   };
 }
 
-export function localDay(date = new Date()) {
-  const pad = (n:number) => String(n).padStart(2,'0');
-  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
-}
-export const clears=(p:Player)=>p.visits.reduce((a,b)=>a+b,0);
+export const clears=(p:Player)=>(p.mixClears??0)+p.visits.reduce((a,b)=>a+b,0);
 export const nextSlot=(p:Player)=>((p.reports[0]?.slot??-1)+1)%goals.length;
 export const level=(unit:Player|Card)=>Math.min(2,Math.floor(unit.used/3));
 export const stars=(unit:Player|Card)=>Math.max(0,unit.used-6);
@@ -70,16 +68,19 @@ export function setHero(p: Player, id: number) {
   p.hero=id;
   return true;
 }
-export const focus = (p: Player) => Math.min(p.settings.limit,p.settings.fixed<0?p.stage:p.settings.fixed);
+export const byDate=(p:Player)=>p.settings.fixed<0&&!p.settings.sequence;
+export const focus=(p:Player,day=localDay())=>byDate(p)?schoolLimit(day,p.settings.limit):
+  Math.min(p.settings.limit,p.settings.fixed<0?p.stage:p.settings.fixed);
+export const continuation=(p:Player)=>p.active??p.paused.at(-1);
 export const isClear = (run: Mission) => run.results.length===5;
 export const companionRank = (c: Card) => c.trips>=6?2:c.trips>=3?1:0;
 
-export function nextReview(p: Player, unit?:number): Problem | undefined {
-  const {limit}=p.settings;
-  const fixed=unit??p.settings.fixed;
-  const target=unit??focus(p);
-  const eligible=p.reviews.filter(r=>r.problem.step<=limit &&
-    (fixed<0 ? r.problem.step<=target : r.problem.step===target));
+export function nextReview(p:Player,unit?:number) {
+  return reviewInRange(p,unit??focus(p),(unit??p.settings.fixed)>=0);
+}
+function reviewInRange(p:Player,target:number,exact:boolean) {
+  const eligible=p.reviews.filter(r=>r.problem.step<=p.settings.limit &&
+    (exact?r.problem.step===target:r.problem.step<=target));
   const last=p.reports[0]?.results[0].problem;
   eligible.sort((a,b) => {
     if (last && eligible.length>1) {
@@ -93,16 +94,16 @@ export function nextReview(p: Player, unit?:number): Problem | undefined {
 }
 
 export function exercise(problem: Problem, random: Random = Math.random): Exercise {
-  return {problem, choices:options(problem,random), input:'', helped:false, wrong:0, hint:false, move:0};
+  return {problem:{...problem}, choices:options(problem,random), input:'', helped:false, wrong:0, hint:false, move:0};
 }
 // A standard mission and each chosen topic have their own resume point.
 // A switch parks even a partially entered answer. A completed round is already saved.
-export const route=(m:Mission)=>m.manual?m.step:-1;
+export const route=(m:Mission)=>m.mixDay?-2-m.id:m.manual?m.step:-1;
 export function unfinished(p:Player,unit:number) {
   return [p.active,...p.paused].find(m=>m&&!isClear(m)&&route(m)===unit);
 }
 const passed=(r:Result[])=>r[4].outcome==='self' && r.slice(1).filter(x=>x.outcome==='self').length>=3;
-const recent=(p:Player,step:number)=>p.reports.find(r=>r.step===step);
+const recent=(p:Player,step:number)=>p.reports.find(r=>!r.mixDay&&r.step===step);
 function prepare(p:Player,unit:number,random:Random):Mission {
   const manual=unit>=0, step=manual?unit:focus(p);
   const intro=step===5 && !p.visits[step];
@@ -118,20 +119,53 @@ function prepare(p:Player,unit:number,random:Random):Mission {
   return {id:p.nextId++,slot:nextSlot(p),step,intro,gentle,tasks,results:[],
     current:exercise(tasks[0],random),...(manual?{manual:true}:{})};
 }
-export function startUnit(p:Player,unit:number,random:Random=Math.random) {
-  if (!Number.isInteger(unit)||unit<-1||unit>=levels.length) return;
-  const saved=unfinished(p,unit);
-  if (unit>p.settings.limit&&!saved) return;
-  if (saved&&p.active===saved) return saved;
+function activate(p:Player,next:Mission) {
+  if (p.active===next) return next;
+  const at=p.paused.indexOf(next);
+  if (at>=0) p.paused.splice(at,1);
   if (p.active&&!isClear(p.active)) p.paused.push(p.active);
-  if (saved) p.paused.splice(p.paused.indexOf(saved),1);
-  const next=saved??prepare(p,unit,random);
   next.slot=nextSlot(p);
   p.active=next;
   return next;
 }
-export function start(p:Player,_day=localDay(),random:Random=Math.random) {
-  return p.active??startUnit(p,-1,random)!;
+export function resume(p:Player,id:number) {
+  const saved=p.active?.id===id?p.active:p.paused.find(m=>m.id===id);
+  return saved?activate(p,saved):undefined;
+}
+
+// A request for おまかせ always starts a fresh set, even when the paused
+// set was itself a mix. Freeze all five problems across midnight and reloads.
+export function startMix(p:Player,day=localDay(),random:Random=Math.random) {
+  const step=schoolLimit(day,p.settings.limit);
+  const previous=p.reports.find(r=>r.mixDay);
+  const gentle=!!previous&&!passed(previous.results);
+  const review=reviewInRange(p,step,false);
+  // When switching away from a paused set, offer different equations even
+  // if it was only just started. Deliberate review still has priority.
+  const pending=continuation(p);
+  const recent=pending?.tasks.map(problem=>({problem}))??p.reports[0]?.results??[];
+  const tasks=mixQuestions(step,random,recent,review,gentle);
+  return activate(p,{id:p.nextId++,slot:nextSlot(p),step,intro:false,gentle,mixDay:day,
+    tasks,results:[],current:exercise(tasks[0],random)});
+}
+export function startUnit(p:Player,unit:number,random:Random=Math.random,day=localDay()) {
+  if (!Number.isInteger(unit)||unit<-1||unit>=levels.length) return;
+  const saved=unfinished(p,unit);
+  if (saved) return activate(p,saved);
+  if (unit>p.settings.limit) return;
+  if (unit===-1&&byDate(p)) return startMix(p,day,random);
+  return activate(p,prepare(p,unit,random));
+}
+export function start(p:Player,day=localDay(),random:Random=Math.random) {
+  const saved=continuation(p);
+  return saved?activate(p,saved):startUnit(p,-1,random,day)!;
+}
+export function repeatSet(p:Player,day=localDay(),random:Random=Math.random) {
+  const last=p.reports[0];
+  if (p.active)return p.active;
+  if (last?.mixDay) return startMix(p,day,random);
+  const unit=last?.manual&&last.step<=p.settings.limit?last.step:-1;
+  return startUnit(p,unit,random,day)!;
 }
 
 export function typeNumber(ex: Exercise, digit: string) {
@@ -162,12 +196,17 @@ function updateReviews(p: Player, mission: Mission) {
     p.reviews=p.reviews.filter(r=>expression(r.problem)!==key);
     if (outcome!=='self') p.reviews.push({problem, priority:outcome, age:mission.id});
   }
+  if (mission.mixDay) {
+    // One mixed set is not a completed exercise in its highest available unit.
+    p.mixClears=(p.mixClears??0)+1;
+    return;
+  }
   const step=mission.step;
   p.visits[step]++;
   // A focused practice set updates review history, not the auto-advance streak.
   if (mission.manual) return;
   p.streak[step]=passed(mission.results)?Math.min(2,p.streak[step]+1):0;
-  if (p.streak[step]===2 && step===p.stage && step<p.settings.limit && p.settings.fixed<0) p.stage++;
+  if (p.streak[step]===2 && step===p.stage && step<p.settings.limit && p.settings.fixed<0 && p.settings.sequence) p.stage++;
 }
 export function memory(results: Result[]): Problem {
   return (results.find(r=>r.outcome==='model') ?? results.find(r=>r.outcome==='help') ?? results[4]).problem;
@@ -177,7 +216,7 @@ export function memory(results: Result[]): Problem {
 function closeMission(p: Player, m: Mission, day: string): Report {
   const first=!p.days.includes(day);
   const report:Report={id:m.id,day,step:m.step,slot:m.slot,results:m.results,ally:p.ally,
-    first,ticket:true,core:true,...(m.manual?{manual:true}:{})};
+    first,ticket:true,core:true,...(m.manual?{manual:true}:{}),...(m.mixDay?{mixDay:m.mixDay}:{})};
   updateReviews(p,m);
   if (first) p.days.push(day);
   p.queue.push({day,problem:memory(m.results)});
@@ -212,7 +251,7 @@ export function advance(p: Player, random: Random = Math.random) {
     delete p.active;
     return;
   }
-  if (m.results.length===4) {
+  if (m.results.length===4 && !m.mixDay) {
     const near=m.results.slice(1).find(r=>r.outcome!=='self')?.problem;
     m.tasks.push(choose(m.step,m.tasks,random,m.gentle,m.intro,near,recent(p,m.step)?.results));
   }

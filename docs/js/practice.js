@@ -113,11 +113,11 @@ export function practiceView(p, l) {
     const done = !!ex.outcome && !playing, showing = (ex.hint && !done) || model;
     const buddy = face(l.id, p.gear, equipped(p, l.id));
     const g = guide(ex.problem, modelStep ?? (model ? 999 : ex.move));
-    const topLeft = practice ? b('galleryBack', svg('back') + 'カード', 'quiet') : b('pause', svg('pause') + 'やすむ', 'quiet');
+    const topLeft = practice ? b('galleryBack', svg('back') + 'カード', 'quiet') : b('pause', done && index === 4 ? svg('home') + 'ホーム' : svg('pause') + 'やすむ', 'quiet');
     const meter = practice ? 'カードの １もん' :
         path(index + Number(done || !!l.walking), !done && !l.walking, done) + `<span class="step-number">${index + 1}もんめ</span>`;
     const header = `<header class="quiz-head">${topLeft}
-   <div class="progress">${!practice && p.active?.manual ? `<strong class="quiz-topic">${shortUnit(p.active.step)}</strong>` : ''}${meter}</div>
+   <div class="progress">${!practice && (p.active?.manual || p.active?.mixDay) ? `<strong class="quiz-topic">${shortUnit(ex.problem.step)}</strong>` : ''}${meter}</div>
    ${b('speak', svg('speaker') + (l.spoken ? 'とじる' : 'きく'), 'quiet', `aria-pressed="${l.spoken}"`)}</header>`;
     const line = done ? g.solve.split('。').filter(Boolean).map(s => `<span>${s.trim()}。</span>`).join('') : message(l);
     const support = `<div class="coach">${buddy}<p>${l.spoken ? reading(ex.problem, done) : line}</p></div>`;

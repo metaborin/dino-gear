@@ -1,6 +1,7 @@
 import { equation, levels } from './math.js';
 import { forms, goals, grades, members, rarities, rarity, regions, roster, zones } from './islands.js';
-import { clears, focus, isClear, nextReview, stats } from './session.js';
+import { dateLabel, localDay, schoolLimit, schoolPlan } from './calendar.js';
+import { byDate, clears, focus, isClear, nextReview, stats } from './session.js';
 import { suggestion } from './hints.js';
 import { button as b, image, pad, statusBar, svg } from './ui.js';
 function detail(results) {
@@ -11,18 +12,30 @@ const levelLabel = (step) => levels[step][0] + '　' + levels[step][1];
 function selectLevel(id, selected, label, max, auto = false) {
     const options = levels.slice(0, max + 1).map((row, i) => `<option value="${i}" ${selected === i ? 'selected' : ''}>${levelLabel(i)}　${row[2]}</option>`);
     if (auto)
-        options.unshift(`<option value="-1" ${selected === -1 ? 'selected' : ''}>おまかせ（進み具合に合わせる）</option>`);
+        options.unshift(`<option value="-1" ${selected === -1 ? 'selected' : ''}>おまかせ（日付に合わせて混ぜる）</option>`, `<option value="-2" ${selected === -2 ? 'selected' : ''}>順番に練習（正解に合わせて進む）</option>`);
     return `<label>${label}<select id="${id}">${options.join('')}</select></label>`;
+}
+function schedule(p, day) {
+    const estimated = schoolLimit(day), cap = Math.min(estimated, p.settings.limit);
+    const rows = schoolPlan.map(([month, date], i) => `<li class="${i <= cap ? 'included' : ''}"><b>${month}月${date}日</b>
+    <span>${levels[i][1]}</span><small>${i <= cap ? '出題中' : i > p.settings.limit ? '上限外' : 'これから'}</small></li>`);
+    return `<div class="plan-note"><h3>${dateLabel(day)}の「おまかせ」</h3>
+    <p>出題範囲は${cap ? `「５までの数」から「${levels[cap][1]}」までの<strong>${cap + 1}単元</strong>` : '「５までの数」だけ'}です。${cap < estimated ? 'ご家庭で設定した上限に合わせています。' : ''}</p>
+    <p>この範囲から、同じ式が重ならないようにランダムに５問選びます。復習する問題があれば１問入れます。</p>
+    <details><summary>日付ごとに増える単元を見る</summary>
+      <ol class="plan-list">${rows.join('')}</ol>
+      <p>東京書籍『新編 新しい算数』１年の年間指導計画（令和６年２月版）を参考に、アプリで練習を始める日を決めています。学校ごとに時期は異なります。端末の日付を使い、４月１日から新しい年度になります。</p>
+    </details></div>`;
 }
 export function parents(p, cache, previewId, previewTier) {
     const { settings: v, active, reports } = p;
     const latest = reports[0], review = nextReview(p);
     const pending = active && !isClear(active) ? [active, ...p.paused] : p.paused;
-    const n = focus(p);
+    const day = localDay(), n = focus(p, day);
     const where = review ?? latest?.results[4].problem;
     const counts = latest ? stats(latest.results) : [0, 0, 0];
     const log = reports.map((r, i) => `<details ${i === 0 ? 'open' : ''}>
-     <summary>${r.day}　${r.manual ? '単元別　' : ''}${levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
+     <summary>${r.day}　${r.mixDay ? 'おまかせ' : (r.manual ? '単元別　' : '') + levels[r.step][1]} <small>${stats(r.results).join(' ／ ')}</small></summary>
      <p>ミッション ${pad(r.slot + 1)}　${goals[r.slot][0]}　${r.ticket && r.core ? 'ガチャ券とコアを獲得' : r.ticket ? 'ガチャ券を獲得' : r.core ? 'コアを獲得' : '記録済み'}</p>
      ${detail(r.results)}
     </details>`).join('');
@@ -34,7 +47,7 @@ export function parents(p, cache, previewId, previewTier) {
     <section id="progress">
      <h2>学習記録</h2>
      <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
-     ${pending.map(m => `<div class="in-progress"><h3>途中　${m.manual ? '単元別' : '通常'}　${levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem, false)} です。</p></div>`).join('')}
+     ${pending.map(m => `<div class="in-progress"><h3>途中　${m.mixDay ? 'おまかせ　' + dateLabel(m.mixDay) + '開始' : (m.manual ? '単元別　' : '通常　') + levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem, false)} です。</p></div>`).join('')}
      ${latest ? `<h3>直近の５問　${latest.day}</h3>
        <div class="stats">${['自分で', '手助けあり', '見本を見た'].map((x, i) => `<div><span>${x}</span><strong>${counts[i]}<small> 問</small></strong></div>`).join('')}</div>
        <p>「自分で」は初回に追加ヒントなしで正解。「手助けあり」はヒントや再挑戦で正解。「見本を見た」は完成した式を確認した問題です。</p>` : '<p>１回５問を終えると、式ごとの記録がここに残ります。</p>'}
@@ -44,14 +57,16 @@ export function parents(p, cache, previewId, previewTier) {
     </section>
     <section id="range">
      <h2>練習範囲</h2>
-     <p>通常モードで次に始める５問は <strong>${levelLabel(n)}</strong> です。${active || p.paused.length ? '途中の問題には変更を反映しません。' : ''}</p>
+     ${schedule(p, day)}
+     <p>${byDate(p) ? '通常モードは「おまかせ」です。' : '通常モードで次に始める５問は「' + levelLabel(n) + '」です。'}${active || p.paused.length ? ' 途中の問題はそのまま再開できます。' : ''}</p>
      <div class="settings">
        ${selectLevel('limit', v.limit, '学校で習った範囲の上限', levels.length - 1)}
-       ${selectLevel('fixed', v.fixed, '通常モードで練習する内容', v.limit, true)}
-       ${v.fixed < 0 ? selectLevel('stage', n, 'おまかせの現在位置', v.limit) : ''}
+       ${selectLevel('fixed', v.sequence ? -2 : v.fixed, '通常モードで練習する内容', v.limit, true)}
+       ${v.sequence ? selectLevel('stage', n, '順番に練習の現在位置', v.limit) : ''}
      </div>
-     <p>おまかせでは、最後の１問を含めて２～５問目のうち３問以上を自分で解けた回が、２回続くと進みます。１問目は範囲内の復習か準備です。単元を指定すると、その範囲に絞って練習します。</p>
-     <p>ホームの「もんだいを えらぶ」では、上限の範囲で１つの単元だけを５問練習できます。通常モードの設定や進級判定は変わりません。途中で「やすむ」を押すと、単元ごとに答えやヒントの続きから再開できます。</p>
+     ${v.sequence ? '<p>「順番に練習」では、最後の１問を含めて２～５問目のうち３問以上を自分で解けた回が２回続くと次へ進みます。</p>' : ''}
+     <p>「つづきから」は中断した問題を開きます。「おまかせ」は途中の問題を残し、今日の範囲で新しい５問を始めます。通常モードで単元を固定していても、このボタンでは日付に合わせて出題します。上限を変えても開始済みの５問は変わりません。</p>
+     <p>「もんだいを えらぶ」では上限内の１単元を指定したり、以前の「おまかせ」の続きを選んだりできます。「おまかせ」や単元別の成績は「順番に練習」の進級に影響しません。</p>
     </section>
     <section id="effects">
      <h2>音と演出</h2>
@@ -69,6 +84,7 @@ export function parents(p, cache, previewId, previewTier) {
        ${[1, 2].map(i => b('preview-equip-' + i, image(forms[i][4]) + svg('play') + forms[i][0] + 'に進化')).join('')}
      </div>
      <h3>ガチャの開封演出</h3>
+     <p>どれも同じオレンジ色から始まります。レアは青、スーパーレアは青から紫、レジェンドはさらに金へと変わります。抽選は１回だけです。演出を飛ばしても結果は変わりません。</p>
      <div class="clips pods">${rarities.map((r, i) => b('preview-pod-' + i, image('pod' + (i ? '-' + r.key : '')) + svg('play') + r.name, 'rank' + i)).join('')}</div>
      <h3>仲間の動きと鳴き声・進化</h3>
      <p>まだ出会っていない仲間も、ここで試せます。${v.sound && v.volume ? '' : '声を聞くには「効果音と恐竜の声」をオンにして音量を上げてください。'}</p>

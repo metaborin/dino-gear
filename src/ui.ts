@@ -30,6 +30,7 @@ const icons={
   book:'<path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Zm0 0v15"/>',
   hand:'<path d="M8 13V5a2 2 0 0 1 4 0v6m0-2a2 2 0 0 1 4 0v3m0-1a2 2 0 0 1 4 0v4c0 3-2 6-5 6h-3c-3 0-5-2-6-4l-3-4a2 2 0 0 1 3-2l2 2Z"/>',
   crown:'<path d="M4 16 2 6l6 4 4-7 4 7 6-4-2 10ZM5 20h14"/>',
+  dice:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M8 16h.01M16 16h.01M12 12h.01" stroke-width="3.1"/>',
   grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   swap:'<path d="M3 7h18l-4-4m4 14H3l4 4"/>',
   star:'<path d="m12 2 3 6.6 7 .8-5.1 5 1.3 7L12 18l-6.2 3.4 1.3-7-5.1-5 7-.8Z" fill="currentColor" stroke-width="1.2"/>',

@@ -2,6 +2,7 @@ import { answer, expression, levels, validProblem } from './math.js';
 import { clears, isClear, newPlayer, level, route } from './session.js';
 import { goals, regionOf, regions, roster } from './islands.js';
 import { guide } from './hints.js';
+import { localDay, schoolLimit } from './calendar.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -16,15 +17,21 @@ function validExercise(x) {
         Array.isArray(x.choices) && x.choices.every(n => int(n, 9, 1)) &&
         (x.problem.op === 'は' ? x.choices.length === 3 && x.choices.includes(answer(x.problem)) : !x.choices.length);
 }
+function validMix(date, cap, manual, problems) {
+    return day(date) && localDay(new Date(date + 'T12:00:00')) === date && !manual && cap <= schoolLimit(date) &&
+        problems.length === 5 && problems.every(q => q.step <= cap) && new Set(problems.map(expression)).size === 5;
+}
 function validRun(m) {
     if (!int(m.id) || !validStep(m.step) || !int(m.slot, goals.length - 1) || !validExercise(m.current) ||
         !int(m.results.length, 5) || !m.results.every(result) || !int(m.tasks.length, 5, 4) ||
         !m.tasks.every(validProblem) || !bool(m.gentle) || !bool(m.intro) ||
         (m.manual !== undefined && !bool(m.manual)))
         return false;
+    if (m.mixDay !== undefined && !validMix(m.mixDay, m.step, m.manual, m.tasks))
+        return false;
     const idx = m.results.length - Number(!!m.current.outcome);
     return idx >= 0 && idx < m.tasks.length && expression(m.tasks[idx]) === expression(m.current.problem) &&
-        m.tasks.length === (idx === 4 ? 5 : 4) && m.results.every((r, i) => expression(m.tasks[i]) === expression(r.problem)) &&
+        m.tasks.length === (m.mixDay || idx === 4 ? 5 : 4) && m.results.every((r, i) => expression(m.tasks[i]) === expression(r.problem)) &&
         (!m.manual || m.tasks.every(q => q.step === m.step));
 }
 export function parse(raw) {
@@ -37,6 +44,10 @@ export function parse(raw) {
         if ((!ordered && p.version !== 3) || !int(p.revision) || !int(p.nextId) || !validStep(p.stage))
             return;
         const v = p.settings;
+        if (p.mixClears !== undefined && !int(p.mixClears))
+            return;
+        if (v.sequence !== undefined && (!bool(v.sequence) || v.sequence && v.fixed !== -1))
+            return;
         if (!validStep(v.limit) || !int(v.fixed, v.limit, -1) || !bool(v.sound) || !int(v.volume, 100)
             || !['system', 'full', 'less'].includes(v.motion))
             return;
@@ -84,7 +95,11 @@ export function parse(raw) {
         if (!p.reports.every(r => day(r.day) && int(r.id) && validStep(r.step) && int(r.slot, goals.length - 1) &&
             int(r.ally, maxId, -1) && r.results.length === 5 && r.results.every(result)))
             return;
+        if (p.reports.filter(r => r.mixDay !== undefined).length > (p.mixClears ?? 0))
+            return;
         for (const r of p.reports) {
+            if (r.mixDay !== undefined && !validMix(r.mixDay, r.step, r.manual, r.results.map(x => x.problem)))
+                return;
             if (r.trained && (!Array.isArray(r.trained) || r.trained.length > 2 ||
                 new Set(r.trained).size !== r.trained.length || !r.trained.every(id => ids.has(id))))
                 delete r.trained;
@@ -92,7 +107,7 @@ export function parse(raw) {
         if (!p.reviews.every(r => int(r.age) && validProblem(r.problem) &&
             (r.priority === 'help' || r.priority === 'model')))
             return;
-        if (!Array.isArray(p.paused) || p.paused.length > levels.length + 1 || p.paused.some(m => !validRun(m) || isClear(m)))
+        if (!Array.isArray(p.paused) || p.paused.filter(m => !m.mixDay).length > levels.length + 1 || p.paused.some(m => !validRun(m) || isClear(m)))
             return;
         if (p.active && !validRun(p.active))
             return;

@@ -1,15 +1,30 @@
-import {levels} from './math.js';
-import {focus,unfinished,type Mission,type Player} from './session.js';
+import {equation,levels} from './math.js';
+import {localDay,schoolLimit} from './calendar.js';
+import {byDate,focus,isClear,unfinished,type Mission,type Player} from './session.js';
 import {button as b,disabled,image,statusBar,svg} from './ui.js';
 
 const photos=[0,3,2,4,5,6,1,12,14,17];
 export const shortUnit=(step:number)=>step<2?(step?'10':'５')+'までの かず':levels[step][1];
+export const todayScope=(p:Player,date=localDay())=>{
+  const cap=schoolLimit(date,p.settings.limit);
+  return Number(date.slice(5,7))+'がつ　'+shortUnit(cap)+(cap>1?' まで':'');
+};
 const continueAt=(m:Mission)=>'つづき　'+(m.results.length+1-Number(!!m.current.outcome))+'もんめ';
-export const unitButton=()=>b('units',svg('grid')+'もんだいを えらぶ','unit-open');
+export const unitButton=()=>b('units',svg('grid')+'<span><span class="topic-word">もんだいを </span>えらぶ</span>','unit-open','aria-label="もんだいを えらぶ"');
+export const mixButton=()=>b('mix',svg('dice')+'おまかせ','unit-open mix-open','aria-label="おまかせ　あたらしい ５もん"');
+function unfinishedMixes(p:Player) {
+  const mixes=[p.active,...[...p.paused].reverse()].filter((m):m is Mission=>!!m&&!!m.mixDay&&!isClear(m));
+  if(!mixes.length)return '';
+  const rows=mixes.map(m=>b('resume-'+m.id,
+    svg('play')+`<span>おまかせ　${continueAt(m)}</span><b>${equation(m.current.problem,false)}</b>`+svg('next'),
+    'resume-mix')).join('');
+  if(mixes.length===1)return rows;
+  return `<details class="saved-mixes"><summary>とちゅうの おまかせ　${mixes.length}こ</summary>${rows}</details>`;
+}
 export function units(p:Player) {
   const saved=unfinished(p,-1);
   const norm=saved?.step??focus(p);
-  const normal=saved?continueAt(saved):p.settings.fixed<0?'おまかせ':'いつもの もんだい';
+  const normal=saved?continueAt(saved):p.settings.fixed<0?'じゅんばん':'いつもの もんだい';
   const grid=levels.map(([,name,sample],i)=>{
     const run=unfinished(p,i),locked=!run&&i>p.settings.limit;
     const tag=run?continueAt(run):locked?'まだ だよ':p.visits[i]?p.visits[i]+'かい クリア':'';
@@ -26,11 +41,13 @@ export function units(p:Player) {
   return statusBar('もんだいを えらぶ','５もん')+`
     <section class="topics">
       <div class="route-bar">
-        ${b('unit-normal',svg('play')+normal+'<span>'+shortUnit(norm)+'</span>'+svg('next'),'standard')}
+        ${b('mix',svg('dice')+'おまかせ<span>'+todayScope(p)+'</span>'+svg('next'),'standard fresh-mix','aria-label="おまかせ　あたらしい ５もん　'+todayScope(p)+'"')}
         ${p.settings.limit<levels.length-1?
           `<p class="unit-help">${svg('lock')}おうちの ひとと えらぼう</p>`:
           `<p>やってみたい <b>もんだい</b>を おそう！</p>`}
       </div>
+      ${saved||!byDate(p)?b('unit-normal',svg('play')+normal+'<span>'+shortUnit(norm)+'</span>'+svg('next'),'standard usual'):''}
+      ${unfinishedMixes(p)}
       <div class="topic-grid">${grid}</div>
     </section>`;
 }
