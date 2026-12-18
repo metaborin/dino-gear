@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ダイノギア　けいさんレスキュー</title>
+  <meta name="description" content="レックスと出動！ 1回5問で仲間を救う、小学1年生の計算練習。たしざん・ひきざんを学んで18体の仲間を集めよう。">
+  <meta name="theme-color" content="#071321">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-title" content="ダイノギア">
+  <link rel="icon" href="./icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="stylesheet" href="./world.css">
+  <link rel="stylesheet" href="./practice.css">
+  <link rel="modulepreload" href="./js/session.js">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <div id="page">
+    <div id="storage" role="status"></div>
+    <main id="stage" tabindex="-1">
+      <div class="loading"><strong>ダイノギア</strong><p>きちに つうしんちゅう…</p>
+        <noscript>JavaScriptを有効にすると遊べます。</noscript>
+      </div>
+    </main>
+    <div class="sr" id="announce" aria-live="polite" aria-atomic="true"></div>
+    <div id="toast" role="status"></div>
+  </div>
+  <dialog id="cinema" aria-labelledby="caption">
+    <div id="picture"></div>
+    <div class="movie-label"><h2 id="caption"></h2><button type="button" id="skip">とばす</button></div>
+  </dialog>
+</body>
+</html>

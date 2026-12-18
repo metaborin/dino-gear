@@ -1,0 +1,419 @@
+import {forms} from './islands.js';
+import {reading} from './math.js';
+import {
+  advance, charge, cores, draw, exercise, getCard, hint, isClear, level, localDay,
+  reviewCard, start, submit, typeNumber, type Exercise
+} from './session.js';
+import {Notebook,key} from './storage.js';
+import {guide} from './hints.js';
+import {detail, gallery, growth, hangar, home, rest, results} from './base.js';
+import {practiceView, lessonVoice, message, type Lesson} from './practice.js';
+import {confirmReset, parents} from './parents.js';
+import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
+import {interrupt, motion, playing, reduced, release, showFilm, type Film} from './cinema.js';
+
+type Screen='home'|'lesson'|'result'|'rest'|'growth'|'hangar'|'book'|'card'|'new'|'parent'|'confirm';
+const stage=document.querySelector<HTMLElement>('#stage')!;
+const notice=document.querySelector<HTMLElement>('#storage')!;
+const toast=document.querySelector<HTMLElement>('#toast')!;
+const live=document.querySelector<HTMLElement>('#announce')!;
+const book=new Notebook();
+let p=book.state;
+let screen: Screen='home', selected=0, region=0, gear=0;
+let trial: Exercise | undefined;
+let spoken=false;
+let modelStep:number|null=null;
+let modelTimer=0, toastTimer=0, lockUntil=0;
+let cache='オフライン用のデータを確認しています。初回は通信が必要です。';
+let today=localDay();
+let serial=0;
+
+function showToast(text:string) {
+  clearTimeout(toastTimer);
+  toast.textContent=text;
+  toastTimer=window.setTimeout(()=>{toast.textContent='';},2600);
+}
+function warning() {
+  notice.textContent=book.status==='temporary'?'いまは きろくを ほぞんできません。':
+    book.status==='invalid'?'記録を読み込めないため、元の記録を残して一時的に遊んでいます。':'';
+}
+function otherTab() {
+  p=book.state;
+  interrupt(); silence();
+  go('home');
+  showToast('べつの がめんの きろくを よみこんだよ。');
+}
+function save() {
+  if (!book.save()) { otherTab(); return false; }
+  warning();
+  return true;
+}
+function fresh() {
+  if (book.sync()) { otherTab(); return false; }
+  return true;
+}
+function lesson(): Lesson {
+  const m=p.active;
+  const ex=trial??m!.current;
+  const index=trial?0:m!.results.length-Number(!!ex.outcome);
+  return {
+    ex, index, id:trial?selected:p.ally, practice:!!trial, spoken, modelStep,
+    intro:!trial && ex.problem.op==='は' && !p.visits[ex.problem.step] && index<2
+  };
+}
+function render(focusAction='',placed=false) {
+  serial++;
+  release(); warning();
+  const moving=motion(p.settings);
+  document.documentElement.classList.toggle('reduced',!moving);
+  stage.className=screen==='lesson'?'lesson':screen==='parent'||screen==='confirm'?'parent':'world';
+  stage.dataset.view=screen;
+  let view='';
+  switch (screen) {
+    case 'home': view=home(p,moving);break;
+    case 'lesson': view=practiceView(p,lesson());break;
+    case 'result': view=results(p,p.reports[0],moving);break;
+    case 'rest': view=rest(p,moving);break;
+    case 'growth': view=growth(p,gear,moving,placed);break;
+    case 'hangar': view=hangar(p);break;
+    case 'book': view=gallery(p,region);break;
+    case 'card': case 'new': view=detail(p,selected,screen==='new');break;
+    case 'parent': view=parents(p,cache);break;
+    case 'confirm': view=confirmReset();break;
+  }
+  const location = (el:Element) => {
+    const {left,top,width,height}=el.getBoundingClientRect();
+    return {x:left+width/2, y:top+height/2};
+  };
+  const oldBox=Array.from(stage.querySelectorAll('.tenbox i'),e=>e.className);
+  const source=moving && screen==='lesson'?stage.querySelector('.loose i:last-child'):null;
+  const from=source && location(source);
+  stage.innerHTML=view;
+  if (oldBox.length && screen==='lesson' && moving) {
+    const cells=Array.from(stage.querySelectorAll<HTMLElement>('.tenbox i'));
+    const changes=cells.filter((e,i)=>e.className!==oldBox[i]);
+    if (changes.length===1) {
+      const cell=changes[0], target=location(cell);
+      if (cell.classList.contains('gem') && from) {
+        cell.animate?.([
+          {transform:'translate('+(from.x-target.x)+'px,'+(from.y-target.y)+'px)',zIndex:2},
+          {transform:'translate(0,0)',zIndex:2}
+        ],{duration:227,easing:'ease-out'});
+      } else {
+        cell.animate?.([{opacity:.3,transform:'scale(.65)'},{opacity:1,transform:'scale(1)'}],
+          {duration:192,easing:'ease-out'});
+      }
+    }
+  }
+  const idle=stage.querySelector<HTMLVideoElement>('.idle');
+  if (idle) {
+    idle.muted=true;
+    const still=()=>{
+      if (idle.isConnected && idle.error) {
+        const img=document.createElement('img');
+        img.src=idle.poster; img.className='backdrop';
+        img.alt=idle.getAttribute('aria-label')||'レックス';
+        idle.replaceWith(img);
+      }
+    };
+    idle.addEventListener('error',still,{once:true});
+    if (!document.hidden) void idle.play().catch(still);
+  }
+  if (focusAction) {
+    const el=stage.querySelector<HTMLElement>(`[data-go="${focusAction}"]:enabled`);
+    (el||stage).focus({preventScroll:true});
+  }
+}
+function moveLock(ms=280) {lockUntil=performance.now()+ms;}
+function go(to: Screen,placed=false) {
+  screen=to;
+  spoken=false;stopSpeech();
+  modelStep=null; clearTimeout(modelTimer);
+  toast.textContent='';
+  if (to!=='lesson') trial=undefined;
+  today=localDay();
+  render('',placed);
+  window.scrollTo(0,0);
+  stage.focus({preventScroll:true});
+  live.textContent=screen==='lesson' ? reading(lesson().ex.problem) : '';
+  moveLock(['lesson','confirm','hangar','growth'].includes(to)?180:0);
+}
+function showAnswer() {
+  const max=guide(lesson().ex.problem).end;
+  if (!motion(p.settings)||!max) return;
+  modelStep=0;
+  const tick=()=>{
+    if (screen!=='lesson'||modelStep===null) return;
+    modelStep++;
+    if (modelStep>=max) {
+      modelStep=null;
+      live.textContent=lessonVoice(lesson());
+    } else modelTimer=window.setTimeout(tick,Math.min(410,2700/max));
+    render();
+  };
+  modelTimer=window.setTimeout(tick,410);
+}
+
+function solve(action:string, keyboard:boolean) {
+  const l=lesson(),ex=l.ex;
+  const m=p.active;
+  const before=ex.outcome;
+  if (modelStep!==null && !['skipModel','pause','galleryBack','speak'].includes(action)) return;
+  if (action==='pause') { go('home');return; }
+  if (action==='galleryBack') {go('card');return;}
+  if (action==='speak') {
+    spoken=!spoken;
+    if (spoken) {const text=lessonVoice(l); readAloud(text,p.settings);live.textContent=text;}
+    else stopSpeech();
+    render(keyboard?'speak':'');
+    return;
+  }
+  if (action==='skipModel') {
+    modelStep=null;clearTimeout(modelTimer);render(keyboard?'next':'');moveLock();return;
+  }
+  if (action==='next') {
+    if (!before) return;
+    if (trial) {go('card');return;}
+    const last=isClear(m!);
+    advance(p);
+    if (!save()) return;
+    if (last) {
+      showFilm('roar',p.gear,p.settings,()=>{
+        go('result');
+        if (motion(p.settings)) fx('arrive',p.settings);
+        moveLock(360);
+      });
+    } else go('lesson');
+    moveLock(260);
+    return;
+  }
+  if (before) return;
+  stopSpeech(); spoken=false;
+  const [cmd,val]=action.split('-');
+  switch (cmd) {
+    case 'number': typeNumber(ex,val); fx('tap',p.settings);break;
+    case 'erase': ex.input=ex.input.slice(0,-1);break;
+    case 'hint': hint(ex); break;
+    case 'hide': ex.hint=false;break;
+    case 'step':
+      ex.move=Math.min(guide(ex.problem).end,ex.move+1);
+      fx('fill',p.settings,ex.move); break;
+    case 'undo': ex.move=Math.max(0,ex.move-1); break;
+    case 'restart': ex.move=0;break;
+    case 'submit': case 'pick': case 'model': {
+      if (cmd==='pick') typeNumber(ex,val);
+      if (trial) reviewCard(getCard(p,selected)!,ex,cmd==='model');
+      else submit(p,m!.id,l.index,cmd==='model');
+      if (ex.outcome==='model') {
+        showAnswer(); fx('lift',p.settings);
+      } else if (ex.outcome) fx('success',p.settings,l.index+1);
+      moveLock(320);break;
+    }
+    default:return;
+  }
+  if (!trial || ex.outcome) if (!save()) return;
+  const focus=ex.outcome?(modelStep===null?'next':'skipModel'):
+    cmd==='hint'?'step':cmd==='hide'?'hint':cmd==='step'&&guide(ex.problem).end===ex.move?'restart':action;
+  render(keyboard?focus:'');
+  if (ex.outcome) live.textContent=message(lesson())+' '+lessonVoice(lesson());
+  else if (ex.hint && !ex.input) live.textContent=guide(ex.problem,ex.move).text;
+  else if (ex.input) live.textContent='こたえ '+ex.input;
+}
+
+function playEvolution(queue:number[]) {
+  if (!queue.length) {go('growth',true);return;}
+  const i=queue.shift()!;
+  showFilm('equip',i,p.settings,()=>playEvolution(queue));
+}
+function handle(action:string,keyboard=false) {
+  if (playing()||!fresh()) return;
+  if (screen==='lesson') return solve(action,keyboard);
+  const [cmd,arg,item]=action.split('-');
+  switch (cmd) {
+    case 'home': case 'rest': case 'parent': case 'confirm': go(cmd);break;
+    case 'sound':
+      p.settings.sound=!p.settings.sound;
+      silence();
+      if (p.settings.sound) {
+        if (!p.settings.volume) p.settings.volume=50;
+        unlock(p.settings);fx('lift',p.settings);
+      }
+      if (save()) {
+        const button=stage.querySelector<HTMLButtonElement>('.sound')!;
+        const tmp=document.createElement('div');
+        tmp.innerHTML=home(p,false);
+        button.replaceWith(tmp.querySelector('.sound')!);
+        if (keyboard) stage.querySelector<HTMLButtonElement>('.sound')!.focus();
+      }
+      break;
+    case 'roar': case 'again':
+      showFilm('roar',p.gear,p.settings,()=>{
+        if (!motion(p.settings)) showToast(forms[p.gear][0]+'　ガオーッ！');
+        moveLock();
+      });break;
+    case 'start': {
+      const m=start(p);
+      if (!save()) return;
+      if (isClear(m)) { solve('next',keyboard); return; }
+      fx('start',p.settings);go('lesson');break;
+    }
+    case 'growth': gear=p.gear;go('growth');break;
+    case 'form': gear=Number(arg);render(keyboard?action:'');break;
+    case 'charge': {
+      if (!cores(p)) return;
+      const films=charge(p);
+      gear=p.gear;
+      if (!save()) return;
+      if (!films.length || !motion(p.settings)) fx('charge',p.settings);
+      playEvolution(films);break;
+    }
+    case 'wear':
+      if (gear>level(p)) return;
+      p.gear=gear;
+      if (save()) { fx('charge',p.settings);go('home'); }
+      break;
+    case 'hangar': go('hangar');break;
+    case 'draw': {
+      const found=draw(p);
+      if (!found||!save()) return;
+      selected=found.id; region=Math.floor(selected/6);
+      showFilm('pod',0,p.settings,()=>{
+        fx('arrive',p.settings);go('new');moveLock(330);
+      });break;
+    }
+    case 'pair':
+      if (!getCard(p,selected)) return;
+      p.ally=selected;
+      if (save()) {fx('start',p.settings);go('home');}break;
+    case 'book': region=Math.min(2,Math.floor(Math.max(0,p.cards.length-1)/6));go('book');break;
+    case 'gallery': go('book');break;
+    case 'zone': region=Number(arg);render(keyboard?action:'');break;
+    case 'card':
+      selected=Number(arg); region=Math.floor(selected/6);
+      fx('lift',p.settings);go('card');break;
+    case 'practice': {
+      const card=getCard(p,selected);
+      if (!card) return;
+      trial=exercise(card.problem);go('lesson');break;
+    }
+    case 'jump': document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
+    case 'preview':
+      showFilm(arg as Film,Number(item),p.settings,()=>moveLock(),true); break;
+    case 'reset':
+      if (screen!=='confirm') return;
+      book.reset();
+      p=book.state;silence();go('home');
+      showToast(book.status==='saved'?'記録を消しました。':'この画面の記録だけを消しました。');
+      break;
+  }
+}
+
+// Serialize writes across open tabs, and discard a queued tap if its screen has gone away.
+function dispatch(action:string,keyboard=false,directKey=false) {
+  // A new physical number key is deliberate, even just after Enter. Keep the
+  // guard on taps to prevent the same spot from acting on two different screens.
+  const typing=directKey && screen==='lesson' && !lesson().ex.outcome &&
+    (/^(number|pick)-/.test(action)||action==='erase'||action==='submit');
+  if (playing()||(!typing && performance.now()<lockUntil)) return;
+  unlock(p.settings);
+  const id=serial;
+  const guarded=['start','next','charge','draw','pair','wear','model','submit','reset','pick'];
+  if (navigator.locks && guarded.includes(action.split('-')[0])) {
+    void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
+  } else handle(action,keyboard);
+}
+stage.addEventListener('click',e=>{
+  const el=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
+  if (el && !el.disabled && stage.contains(el)) dispatch(el.dataset.go!,e.detail===0);
+});
+document.addEventListener('keydown',e=>{
+  if (e.altKey||e.metaKey||e.ctrlKey||e.isComposing) return;
+  if (e.repeat && (e.key==='Enter'||e.key===' '||/^\d$/.test(e.key))) {e.preventDefault();return;}
+  if (playing()) return;
+  const focused=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
+  if (e.key==='Escape') {
+    const back=screen==='lesson'?(trial?'galleryBack':'pause'):screen==='confirm'?'parent':screen==='card'?'gallery':'home';
+    if (screen!=='home') dispatch(back,true);
+    return;
+  }
+  if (screen!=='lesson') return;
+  const ex=lesson().ex;
+  let cmd='';
+  if (e.key==='Enter' && (!focused||focused.classList.contains('key')&&!ex.choices.length)) {
+    cmd=modelStep!==null?'skipModel':ex.outcome?'next':'submit';
+  } else if (e.key==='Backspace') cmd='erase';
+  else if (/^\d$/.test(e.key)) {
+    if (ex.choices.length && !ex.choices.includes(Number(e.key))) return;
+    cmd=(ex.choices.length?'pick-':'number-')+e.key;
+  }
+  if (cmd) {e.preventDefault();dispatch(cmd,false,true);}
+});
+
+stage.addEventListener('input', e=>{
+  const el=e.target as HTMLInputElement;
+  if (screen==='parent' && el.id==='volume') document.getElementById('volume-label')!.textContent=el.value+'%';
+});
+stage.addEventListener('change',e=>{
+  if (screen!=='parent'||!fresh()) return;
+  const el=e.target as HTMLInputElement|HTMLSelectElement;
+  const value=Number(el.value),s=p.settings;
+  switch (el.id) {
+    case 'limit':
+      s.limit=value;
+      if (s.fixed>value) s.fixed=value;
+      break;
+    case 'fixed': s.fixed=value;break;
+    case 'stage': p.stage=value;break;
+    case 'audio':
+      s.sound=!!value;silence();
+      if (s.sound && !s.volume) s.volume=50;
+      unlock(s);fx('lift',s);break;
+    case 'volume':
+      s.volume=value;unlock(s);fx('tap',s); break;
+    case 'motion':s.motion=el.value as typeof s.motion;break;
+    default:return;
+  }
+  if (!save()) return;
+  if (el.id==='volume') return;
+  const y=window.scrollY;
+  render();
+  document.getElementById(el.id)?.focus({preventScroll:true});
+  window.scrollTo(0,y);
+});
+function syncState() {
+  if (fresh() && !playing() && screen==='home' && today!==localDay()) go('home');
+}
+window.addEventListener('storage',e=>{if (e.key===key || e.key===null) syncState();});
+window.addEventListener('pageshow',syncState);
+document.addEventListener('visibilitychange',()=>{
+  const video=document.querySelector<HTMLVideoElement>('.idle');
+  if (document.hidden) {
+    silence();video?.pause();
+  } else {
+    syncState();
+    if (!playing() && video?.isConnected) void video.play().catch(()=>{});
+  }
+});
+reduced.addEventListener('change',()=>{if (p.settings.motion==='system'&&!playing()) render();});
+
+function offlineStatus(message:string) {
+  cache=message;
+  const el=document.getElementById('offline');
+  if (el) el.textContent=cache;
+}
+function register() {
+  if (!('serviceWorker' in navigator)) {
+    offlineStatus('この環境ではオフラインの準備ができません。通信できる状態でお使いください。');
+    return;
+  }
+  const failed=()=>offlineStatus('オフラインの準備が完了していません。通信できる状態で開き直してください。');
+  void navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
+    const worker=reg.installing;
+    worker?.addEventListener('statechange',()=>{if (worker.state==='redundant' && !reg.active) failed();});
+    return navigator.serviceWorker.ready;
+  }).then(()=>offlineStatus('オフラインの準備ができました。このブラウザーでは通信がなくても遊べます。')).catch(failed);
+}
+
+if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+render();
+window.addEventListener('load',register);

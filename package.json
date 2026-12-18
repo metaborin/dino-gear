@@ -1,0 +1,15 @@
+{
+  "name": "dino-gear",
+  "private": true,
+  "type": "module",
+  "description": "ダイノギア けいさんレスキュー / 小学1年生向けの計算練習アプリ",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "dev": "npm run build && node serve.mjs",
+    "preview": "node serve.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

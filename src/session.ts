@@ -1,0 +1,195 @@
+import {
+  answer, choose, expression, levels, options, pick, warmup,
+  type Outcome, type Problem, type Random, type Result
+} from './math.js';
+
+export type Settings = {
+  limit: number; fixed: number;
+  sound: boolean; volume: number; motion: 'system' | 'less' | 'full';
+};
+export type Exercise = {
+  problem: Problem; choices: number[]; input: string;
+  helped: boolean; wrong: number; hint: boolean; move: number; outcome?: Outcome;
+};
+export type Mission = {
+  id: number; slot: number; step: number; intro: boolean; gentle: boolean;
+  tasks: Problem[]; results: Result[]; current: Exercise;
+};
+export type Review = { problem: Problem; priority: 'help' | 'model'; age: number };
+export type Report = {
+  id: number; day: string; slot: number; step: number; results: Result[];
+  ally: number; first: boolean; core: boolean; ticket: boolean;
+};
+export type Ticket = { day: string; problem: Problem };
+export type Card = Ticket & { id: number; checked: boolean; trips: number };
+export type Player = {
+  version: 1; revision: number; nextId: number;
+  settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
+  reviews: Review[]; reports: Report[]; active?: Mission;
+  queue: Ticket[]; cards: Card[]; ally: number; used: number; gear: number;
+};
+
+export function newPlayer(): Player {
+  return {
+    version:1, revision:0, nextId:1, days:[], stage:0,
+    settings:{limit:levels.length-1, fixed:-1, sound:false, volume:50, motion:'system'},
+    streak:levels.map(()=>0), visits:levels.map(()=>0),
+    reviews:[], reports:[], queue:[], cards:[], ally:-1, used:0, gear:0
+  };
+}
+
+export function localDay(date = new Date()) {
+  const pad = (n:number) => String(n).padStart(2,'0');
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`;
+}
+export function nextSlot(player: Player, today: string) {
+  const index = player.days.indexOf(today);
+  return (index>=0 ? index : player.days.length)%18;
+}
+export const level = (p: Player) => Math.floor(p.used/3);
+export const cores = (p: Player) => Math.min(p.days.length,6)-p.used;
+export const getCard = (p: Player, id=p.ally) => p.cards.find(c=>c.id===id);
+export const focus = (p: Player) => Math.min(p.settings.limit,p.settings.fixed<0?p.stage:p.settings.fixed);
+export const isClear = (run: Mission) => run.results.length===5;
+export const companionRank = (c: Card) => c.trips>=6?2:c.trips>=3?1:0;
+
+export function nextReview(p: Player): Problem | undefined {
+  const {fixed,limit} = p.settings;
+  const target=focus(p);
+  const eligible=p.reviews.filter(r=>r.problem.step<=limit &&
+    (fixed<0 ? r.problem.step<=target : r.problem.step===target));
+  const last=p.reports[0]?.results[0].problem;
+  eligible.sort((a,b) => {
+    if (last && eligible.length>1) {
+      const diff = Number(expression(a.problem)===expression(last))-Number(expression(b.problem)===expression(last));
+      if (diff) return diff;
+    }
+    if (a.priority!==b.priority) return a.priority==='model'?-1:1;
+    return a.age-b.age;
+  });
+  return eligible[0]?.problem;
+}
+
+export function exercise(problem: Problem, random: Random = Math.random): Exercise {
+  return {problem, choices:options(problem,random), input:'', helped:false, wrong:0, hint:false, move:0};
+}
+export function start(p: Player, day=localDay(), random: Random = Math.random) {
+  if (p.active) return p.active;
+  const step=focus(p);
+  const intro=step===5 && p.visits[step]===0;
+  const gentle=p.visits[step]>0 && p.streak[step]===0;
+  const review=nextReview(p);
+  const prep=review ?? (p.settings.fixed===-1 ? warmup(step,random) : undefined);
+  const tasks: Problem[]=prep?[prep]:[];
+  if (!p.visits[0] && step===0 && !prep) {
+    tasks.push(...[[3,1],[4,2],[5,4],[3,2]].map(([a,b]): Problem=>({a,b,op:'は',step:0})));
+  }
+  while (tasks.length<4) tasks.push(choose(step,tasks,random,gentle,intro));
+  p.active = {id:p.nextId++, slot:nextSlot(p,day), step, intro, gentle, tasks,
+              results:[],current:exercise(tasks[0],random)};
+  return p.active;
+}
+
+export function typeNumber(ex: Exercise, digit: string) {
+  if (ex.outcome || !/^[0-9]$/.test(digit)) return;
+  if (ex.choices.length && !ex.choices.includes(+digit)) return;
+  if (ex.input==='0'||ex.choices.length) ex.input='';
+  const max = ex.problem.step===8?3:2;
+  if (ex.input.length<max) ex.input+=digit;
+}
+export function hint(ex: Exercise) {
+  if (ex.outcome) return;
+  ex.hint=true; ex.helped=true;
+}
+export function check(ex: Exercise, showModel=false): Outcome | undefined {
+  if (ex.outcome) return;
+  if (showModel) return ex.outcome='model';
+  if (ex.input==='') return;
+  if (Number(ex.input)===answer(ex.problem)) return ex.outcome=ex.helped?'help':'self';
+  ex.input='';
+  ex.wrong++;
+  hint(ex);
+  if (ex.wrong>=2) return ex.outcome='model';
+}
+
+function updateReviews(p: Player, mission: Mission) {
+  for (const {outcome,problem} of mission.results) {
+    const key = expression(problem);
+    p.reviews=p.reviews.filter(r=>expression(r.problem)!==key);
+    if (outcome!=='self') p.reviews.push({problem, priority:outcome, age:mission.id});
+  }
+  const step=mission.step;
+  const lastFour=mission.results.slice(1);
+  const passed=lastFour[3].outcome==='self' && lastFour.filter(r=>r.outcome==='self').length>=3;
+  p.visits[step]++;
+  p.streak[step]=passed?Math.min(2,p.streak[step]+1):0;
+  if (p.streak[step]===2 && step===p.stage && step<p.settings.limit && p.settings.fixed<0) p.stage++;
+}
+export function memory(results: Result[]): Problem {
+  return (results.find(r=>r.outcome==='model') ?? results.find(r=>r.outcome==='help') ?? results[4]).problem;
+}
+
+// Question 5, record and daily reward are applied to the same local save.
+function closeMission(p: Player, m: Mission, day: string): Report {
+  const first=!p.days.includes(day);
+  const ticket=first && p.days.length<18, core=first && p.days.length<6;
+  m.slot=nextSlot(p,day);
+  const report={id:m.id, day, step:m.step, slot:m.slot, results:m.results, ally:p.ally, first, ticket, core};
+  updateReviews(p,m);
+  if (ticket) p.queue.push({day,problem:memory(m.results)});
+  if (first) {
+    p.days.push(day);
+    const ally=getCard(p);
+    if (ally) ally.trips++;
+  }
+  p.reports.unshift(report);
+  p.reports.length=Math.min(p.reports.length,30);
+  return report;
+}
+
+export function submit(p: Player, missionId: number, index: number, showModel=false, day=localDay()) {
+  const m=p.active;
+  if (!m || m.id!==missionId || m.results.length!==index || isClear(m)) return;
+  const outcome=check(m.current,showModel);
+  if (!outcome) return;
+  m.results.push({problem:m.current.problem,outcome});
+  if (isClear(m)) return closeMission(p,m,day);
+}
+
+export function advance(p: Player, random: Random = Math.random) {
+  const m=p.active;
+  if (!m?.current.outcome) return;
+  if (isClear(m)) {
+    delete p.active;
+    return;
+  }
+  if (m.results.length===4) {
+    const near=m.results.slice(1).find(r=>r.outcome!=='self')?.problem;
+    m.tasks.push(choose(m.step,m.tasks,random,m.gentle,m.intro,near));
+  }
+  m.current=exercise(m.tasks[m.results.length],random);
+}
+
+export function draw(p: Player, random: Random = Math.random) {
+  if (!p.queue.length || p.cards.length>=18) return;
+  const region=Math.floor(p.cards.length/6)*6;
+  const open=[0,1,2,3,4,5].map(i=>i+region).filter(i=>!getCard(p,i));
+  const card: Card={id:pick(open,random), trips:0, checked:false, ...p.queue.shift()!};
+  p.cards.push(card);
+  return card;
+}
+export function charge(p: Player) {
+  if (cores(p)===0) return [];
+  const old=level(p);
+  p.used+=cores(p);
+  const unlocked=[1,2].filter(n=>n>old && n<=level(p));
+  if (unlocked.length) p.gear=level(p);
+  return unlocked;
+}
+export function reviewCard(card: Card, exercise: Exercise, showModel: boolean) {
+  if (expression(card.problem)!==expression(exercise.problem)) return;
+  if (check(exercise,showModel)==='self') card.checked=true;
+}
+export function stats(results: Result[]) {
+  return (['self','help','model'] as const).map(value=>results.filter(r=>r.outcome===value).length);
+}
