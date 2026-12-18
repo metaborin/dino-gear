@@ -1,0 +1,173 @@
+/* The forecast and the report use distinct date ranges. */
+.plan-link{width:100%;display:flex;justify-content:flex-start;text-align:left;gap:12px;
+ padding:11px 14px;background:#eef5fa;border:1px solid #b8d6e6;border-radius:11px;color:#114765;margin:13px 0}
+.plan-link>.icon:first-child{font-size:19px;color:#186b94}
+.plan-link-text{display:grid;line-height:1.42;gap:3px;flex:1}
+.plan-link-text b{font-size:15px}
+.plan-link-text small{color:#366480;font-weight:650;font-size:13px}
+.plan-link-total{display:grid;width:22%;max-width:180px;justify-items:end;gap:5px;font-size:19px;line-height:1.05;color:#03645d}
+.plan-meter{display:block;max-width:240px;margin:5px 0}
+.plan-link-total>span,.plan-meter{height:7px;width:100%;border-radius:5px;background:#cfdee7;overflow:hidden}
+.plan-link-total i,.plan-meter i{height:100%;display:block;background:#07857d}
+.week-carry{color:#51438c;font-size:12px;font-weight:750;background:#ede9ff;padding:.17em .5em;border-radius:5px}
+.week-plan .carry-hint{line-height:1.6}
+.plan-report{margin:1.2em 0 1.5em;padding:18px 20px 4px;scroll-margin-top:10px;line-height:1.55;
+ font-size:15px;border:1px solid #aacbd6;border-radius:16px;color:#153951;background:#fff;font-variant-numeric:tabular-nums}
+.plan-report h3,.plan-report h4,.plan-report h5{line-height:1.4;margin:0}
+.plan-report-head,.plan-report-head h3,.plan-unit-head,.plan-score>div,.plan-unit-caption,.plan-next h4{
+ display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap}
+.plan-report-head,.plan-unit-head{justify-content:space-between}
+.family .plan-report-head h3{font-size:19px;color:#103f61;margin:0}
+.plan-report-head .icon{color:#126590}
+.plan-report .plan-back,.plan-report .plan-return,.plan-navigate button{color:#125377;
+ background:#f1f7fb;border:1px solid #b8d4e4;border-radius:9px;font-size:14px;min-height:44px;padding:.42em .72em;gap:4px}
+.plan-report .plan-back .icon,.plan-report .plan-return .icon,.plan-navigate .icon{width:1em}
+.plan-report .plan-return{margin:14px 0;width:100%}
+.plan-navigate{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;margin:14px 0}
+.plan-navigate button:disabled{opacity:.46}
+.plan-navigate select{padding:.62em .8em;min-height:44px;min-width:0;width:100%;text-align:center;
+ background:white;border:1px solid #abc5d4;border-radius:9px;color:#12466a;font-size:15px;font-weight:750}
+.plan-report .plan-period{font-size:15px;font-weight:700;color:#40637b;margin:10px 0}
+.plan-report h4{font-size:17px}
+.plan-completion{background:#eef9f6;border:1px solid #acd9d0;border-radius:13px;padding:17px;
+ display:grid;grid-template-columns:minmax(170px,.9fr) 2.5fr;align-items:center;gap:16px}
+.plan-score{color:#054f4c}
+.plan-score h4{font-size:15px}
+.plan-score strong{font-size:36px;color:#036762;line-height:1.3}
+.plan-score b{font-size:15px}
+.family .plan-score p{font-size:13px;margin:2px 0 0}
+.plan-dates{display:grid;gap:6px;grid-template-columns:repeat(7,minmax(0,1fr))}
+.plan-dates>span{display:grid;text-align:center;align-items:center;gap:4px;line-height:1.4;white-space:nowrap;color:#476676}
+.plan-dates small{font-size:13px;font-weight:700}
+.plan-dates b{font-size:12px}
+.plan-dates i{display:flex;align-items:center;justify-content:center;height:37px;border-radius:7px;
+ background:#fff;border:1px solid #c7dbdf;font-size:18px;font-weight:850;font-style:normal}
+.plan-dates .day-done{color:#05665c}
+.plan-dates .day-done i{color:white;background:#08796f;border-color:#08796f}
+.plan-dates .day-done svg{stroke-width:3.4}
+.plan-dates .day-missed{color:#8a4808}
+.plan-dates .day-missed i{background:#ffefd7;border-color:#e8b873}
+.plan-dates .day-today i{border:2px solid #137070;color:#075f5c;font-size:15px}
+.plan-dates .day-unknown i{background:#e7eff1;color:#597584}
+.family .plan-report summary{color:#125377;font-size:14px;min-height:44px;padding:.72em .15em}
+.plan-day-list>div{display:grid;grid-template-columns:minmax(100px,.64fr) 1.5fr auto;gap:6px;align-items:center;
+ font-size:14px;padding:9px 0;border-top:1px solid #dae7ec}
+.plan-trend{margin:15px 0 12px}
+.plan-trend>div{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:6px;margin-top:10px}
+.plan-trend button{padding:7px 0;display:grid;justify-items:center;gap:4px;font-size:15px;
+ border:1px solid #d9e6ed;border-radius:8px;background:#f6fafc;color:#254b63;line-height:1.45}
+.plan-trend button[aria-pressed=true]{border:2px solid #08766d;padding:6px 0;background:#e7f8f3;color:#065952}
+.plan-trend small{font-size:13px}
+.plan-column{display:flex;align-items:end;height:66px;width:43%;max-width:42px;border-radius:5px;
+ background:#e0ebf1;overflow:hidden}
+.plan-column i{display:block;background:#5485a6;border-radius:4px 4px 0 0;width:100%}
+.plan-trend [aria-pressed=true] i{background:#08766d}
+.family .plan-note-small,.family .plan-unit-result p,.family .plan-next p,.family .plan-help p{
+ font-size:14px;line-height:1.62;color:#37596e;margin:.6em 0}
+.plan-next{padding:13px 16px 6px;background:#f6f5fc;border:1px solid #dad5ee;border-radius:12px;
+ color:#3c3d73;margin:16px 0 20px}
+.family .plan-next p{margin:.35em 0 .65em}
+.plan-next>div{display:grid;align-items:baseline;grid-template-columns:minmax(138px,.77fr) 1.64fr minmax(96px,1fr);
+ gap:4px 8px;padding:9px 0;border-top:1px solid #dfdcef;font-size:14px}
+.plan-next strong{text-align:right}
+.plan-reasons{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;color:#485674}
+.plan-reasons span,.plan-next strong span{white-space:nowrap}
+.plan-changes>h4{font-size:18px}
+.plan-measures{display:flex;gap:5px;padding:4px;background:#e7eff5;border-radius:12px;margin:11px 0}
+.plan-measures button{flex:1;min-height:44px;border-radius:9px;font-size:15px;color:#245374}
+.plan-measures [aria-pressed=true]{background:#086467;color:white;box-shadow:0 1px 4px #1738501a}
+.plan-unit-result{margin:12px 0;border:1px solid #cadae4;border-radius:12px;padding:14px}
+.plan-unit-head h5{font-size:17px}
+.plan-diff{padding:3px 9px;border-radius:6px;font-size:14px;line-height:1.4;font-weight:700;
+ background:#edf3f7;color:#37596e}
+.plan-diff.up{background:#def5ec;color:#006154}
+.plan-diff.down{background:#fff0dd;color:#8d4212}
+.plan-unit-caption{font-size:14px;gap:3px 15px;color:#33576d;margin:5px 0}
+.plan-rate{display:grid;align-items:center;grid-template-columns:3.5em minmax(0,1fr) 5.1em 7.4em;
+ gap:9px;margin:9px 0 0;font-size:14px;font-weight:650;color:#23455d}
+.plan-rate b{text-align:right;font-size:16px;white-space:nowrap}
+.plan-rate span:last-child{text-align:right;color:#425d70;font-size:13px}
+.plan-track{display:block;overflow:hidden;height:14px;background:#e8eff4;border-radius:5px}
+.plan-track i{height:100%;display:block;background:repeating-linear-gradient(-45deg,#607e99 0 4px,#89a1b6 4px 6px)}
+.plan-rate.after .plan-track i{background:#057d6d}
+.plan-rate.after b{color:#055c54}
+.family .plan-unit-result p{margin-bottom:0}
+@media(hover:hover){
+ .plan-link:hover,.plan-navigate button:enabled:hover,.plan-trend button:hover,.plan-return:hover,.plan-back:hover{
+  border-color:#146492;background:#e7f1f6}
+ .plan-report summary:hover{text-decoration:underline}
+}
+@container(max-width:760px){
+ .plan-report{padding:14px 14px 2px}
+ .plan-completion{grid-template-columns:minmax(0,1fr);gap:10px;padding:13px}
+ .plan-score .plan-meter{flex:1;min-width:46px;max-width:none}
+ .plan-score{display:flex;align-items:center;gap:2px 15px;flex-wrap:wrap}
+ .plan-score strong{font-size:29px}
+ .plan-next>div{grid-template-columns:minmax(0,1fr) auto}
+ .plan-reasons{grid-area:2/1/3/-1}
+ .plan-next strong{grid-area:1/2;font-size:13px}
+}
+@container(max-width:580px){
+ .plan-link{gap:7px;padding:10px}
+ .plan-link-text b,.plan-measures button,.plan-score h4,.plan-score b,.family .plan-report summary{font-size:14px}
+ .plan-link-text small,.plan-navigate button,.plan-navigate select,.plan-trend strong{font-size:13px}
+ .plan-link-total{width:19%;font-size:16px}
+ .plan-link>.icon:first-child{display:none}
+ .plan-report{padding:12px 11px 1px}
+ .family .plan-report-head h3,.plan-changes>h4{font-size:16px;gap:5px}
+ .plan-report-head{gap:5px}
+ .plan-report .plan-back{padding:4px 6px;font-size:13px}
+ .plan-navigate{gap:5px}
+ .plan-navigate button,.plan-navigate select{padding:3px}
+ .plan-navigate button{gap:0}
+ .plan-completion{padding:11px}
+ .plan-score{gap:1px 11px}
+ .plan-score p{width:100%}
+ .plan-dates{gap:4px}
+ .plan-dates small,.plan-trend small{font-size:11px}
+ .plan-dates b{font-size:11px;letter-spacing:-.04em}
+ .plan-dates i{height:31px;font-size:14px}
+ .plan-dates .day-today i{font-size:13px}
+ .plan-day-list>div{font-size:13px;grid-template-columns:6.2em 1fr auto;gap:4px}
+ .plan-trend>div{gap:4px}
+ .plan-trend button{gap:4px}
+ .plan-column{height:46px}
+ .plan-unit-result{padding:11px}
+ .plan-next{padding:11px 11px 4px}
+ .plan-next>div{display:flex;flex-direction:column;gap:2px}
+ .plan-next strong{text-align:left}
+ .family .plan-note-small,.family .plan-unit-result p,.family .plan-next p,.family .plan-help p,
+ .plan-unit-caption,.plan-reasons,.plan-diff{font-size:13px}
+ .plan-unit-head h5,.plan-report h4{font-size:16px}
+ .plan-rate{font-size:13px;gap:2px 7px;grid-template-columns:auto 1fr auto}
+ .plan-rate b{font-size:15px}
+ .plan-track{height:11px}
+ .plan-rate span:last-child{grid-area:2/2/3/4;font-size:12px;line-height:1.2}
+}
+@container(max-width:395px){
+ .plan-report{padding-inline:8px}
+ .plan-link>.icon,.plan-navigate button .icon,.plan-report-head h3 .icon{display:none}
+ .plan-link{padding:9px 7px}
+ .plan-link-text b{font-size:13px}
+ .plan-link-text small{font-size:12px}
+ .plan-completion{padding:9px 6px}
+ .plan-score .plan-meter{flex-basis:100%;margin:2px 0 4px}
+ .plan-dates b,.plan-dates small,.plan-trend small{font-size:10px}
+ .plan-dates,.plan-trend>div{gap:2px}
+ .plan-dates small{letter-spacing:-.06em}
+ .plan-report .plan-navigate select{font-size:12px;padding-inline:0}
+ .plan-navigate button{font-size:12px;min-width:44px}
+ .plan-trend strong{font-size:12px}
+ .plan-unit-result{padding:9px}
+}
+@container(max-width:335px){
+ .plan-navigate{grid-template-columns:1fr 1fr}
+ .plan-navigate select{grid-area:1/1/2/-1}
+ .plan-report .plan-navigate select,.plan-navigate button{font-size:14px}
+ .plan-report .plan-navigate .icon{display:inline-block}
+}
+@media(forced-colors:active){
+ .plan-column,.plan-track,.plan-link-total>span,.plan-meter{outline:1px solid CanvasText}
+ .plan-column i,.plan-track i,.plan-link-total i,.plan-meter i{forced-color-adjust:none;background:Highlight}
+ .plan-measures [aria-pressed=true],.plan-trend [aria-pressed=true]{outline:2px solid Highlight}
+}

@@ -1,10 +1,12 @@
 import { reviewPlan } from './advice.js';
+import { reserveReviews } from './carry.js';
+import { addCompletion, logOf, weekSize, withForecast } from './planLog.js';
 import { localDay } from './calendar.js';
 import { comparePeriods } from './compare.js';
 import { dailyOf } from './days.js';
 import { initialPeriod, lengthOf, shift } from './period.js';
 import { canPractice, focusTopics, studyOf } from './study.js';
-export const weekSize = 7;
+export { weekSize } from './planLog.js';
 function allocation(eligible, priorities) {
     const count = eligible.length;
     if (count === 1)
@@ -39,7 +41,7 @@ function distribute(topics, weights, prior, today) {
     }
     return steps;
 }
-export function weeklyReview(p, day = localDay(), study = studyOf(p)) {
+export function weeklyReview(p, day = localDay(), study = studyOf(p), replan = false) {
     const allowed = (i) => canPractice(p, i, study);
     const comparison = comparePeriods(dailyOf(p, study), initialPeriod(), day);
     const advice = reviewPlan(comparison, -1, allowed);
@@ -59,9 +61,16 @@ export function weeklyReview(p, day = localDay(), study = studyOf(p)) {
     const open = (step) => [p.active, ...[...p.paused].reverse()].find((m) => !!m && m.drill === 'unit' && m.step === step && m.results.length < 5);
     // A change of comparison window at midnight must not displace the
     // lesson already shown for this date. A new family limit takes priority.
-    const today = prior.length && inScope(prior[0]) ? prior[0] : topics[0];
-    const done = age === 0 && !!saved?.done && today === prior[0];
-    const steps = distribute(topics, weights, prior, today);
+    const log = logOf(p, day);
+    const pinned = !!prior.length && inScope(prior[0]);
+    // Reopening the same plan must not reshuffle the non-priority slots
+    // displaced by a catch-up. Rebalance after a set or range change.
+    const fixed = !replan && !!p.planLog && age === 0 && prior.every(inScope);
+    const steps = fixed ? prior : distribute(topics, weights, prior, pinned ? prior[0] : topics[0]);
+    const carry = reserveReviews(log, day, steps, pinned, inScope, fixed, advice.focus.length ? ranked : []);
+    const today = steps[0];
+    const done = (age === 0 && !!saved?.done && today === prior[0]) ||
+        log.days.some(d => d.date === day && d.step === today && d.done);
     const visits = [];
     for (const [i, step] of steps.entries()) {
         const last = i ? steps.lastIndexOf(step, i - 1) : -1;
@@ -72,8 +81,8 @@ export function weeklyReview(p, day = localDay(), study = studyOf(p)) {
     const pending = open(today);
     const assessments = new Map(advice.items.map(x => [x.pair.step, x]));
     const days = steps.map((step, i) => ({ step, date: shift(day, i), assessment: assessments.get(step),
-        visit: visits[i] }));
-    return { snapshot, comparison, advice, days, today, pending, done, first };
+        visit: visits[i], carry: carry[i] }));
+    return { snapshot, comparison, advice, days, today, pending, done, first, log, limit: p.settings.limit };
 }
 // Viewing the plan is pure. A family visit or a unit review can save it
 // with the notebook. Do not create a blank notebook just to display it.
@@ -81,18 +90,27 @@ export function rememberWeek(p, week = weeklyReview(p)) {
     if (week.first && !p.reviewWeek)
         return false;
     const previous = p.reviewWeek, next = week.snapshot;
-    if (previous?.day === next.day && previous.done === next.done &&
+    if (p.planLog && previous?.day === next.day && previous.done === next.done &&
         previous.steps.every((s, i) => s === next.steps[i] && previous.visits[i] === next.visits[i]))
         return false;
-    p.reviewWeek = next;
+    saveWeek(p, week);
     return true;
+}
+export function saveWeek(p, week) {
+    const log = withForecast(week.log, week.snapshot);
+    p.planLog = log;
+    p.reviewWeek = week.snapshot;
+    return log;
 }
 export function updateWeek(p, m, day) {
     if (!p.reviewWeek)
         return;
     // The day is pinned even if a perfect last answer changed the ranking.
-    const next = weeklyReview(p, day).snapshot;
-    if (m.drill === 'unit' && m.step === next.steps[0])
-        next.done = true;
-    p.reviewWeek = next;
+    const study = studyOf(p);
+    const week = weeklyReview(p, day, study);
+    if (m.drill === 'unit' && m.step === week.today) {
+        week.snapshot.done = true;
+        addCompletion(saveWeek(p, week), day, m, p);
+    }
+    saveWeek(p, weeklyReview(p, day, study, true));
 }

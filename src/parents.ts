@@ -6,6 +6,7 @@ import {recordLinks} from './records.js';
 import {canPractice,studyOf,type Drill} from './study.js';
 import {weeklyReview} from './week.js';
 import {weekPanel} from './weekView.js';
+import type {PlanFilter} from './planView.js';
 import {weeklyAdvice} from './adviceView.js';
 import {byDate,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
@@ -60,7 +61,7 @@ function schedule(p:Player,day:string) {
       <p>東京書籍『新編 新しい算数』１年の年間指導計画（令和６年２月版）を参考に、アプリで練習を始める日を決めています。学校ごとに時期は異なります。端末の日付を使い、４月１日から新しい年度になります。</p>
     </details></div>`;
 }
-export function parents(p:Player,cache:string,previewId:number,previewTier:number) {
+export function parents(p:Player,cache:string,previewId:number,previewTier:number,plan?:PlanFilter) {
   const {settings:v,active,reports}=p;
   const latest=reports[0],review=nextReview(p);
   const pending=active&&!isClear(active)?[active,...p.paused]:p.paused;
@@ -83,7 +84,7 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
      <h2>学習記録</h2>
      ${recordLinks(p,undefined,study)}
      ${weeklyAdvice(week.comparison,i=>canPractice(p,i,study))}
-     ${weekPanel(week)}
+     ${weekPanel(week,plan)}
      <p>これまでに ${p.days.length} 日、${clears(p)} 回のミッションを完了しました。</p>
      ${pending.map(m=>`<div class="in-progress"><h3>途中　${m.drill?reviewLabel(m.drill,m.step):m.mixDay?'おまかせ　'+dateLabel(m.mixDay)+'開始':(m.manual?'単元別　':'通常　')+levels[m.step][1]}　${m.results.length} / ５問</h3>${detail(m.results)}<p>再開するときの式は ${equation(m.current.problem,false)} です。</p></div>`).join('')}
      ${latest?`<h3>直近の５問　${latest.day}</h3>

@@ -1,6 +1,7 @@
 import {dateLabel} from './calendar.js';
 import {shortUnit} from './modes.js';
 import {weekday} from './period.js';
+import {planLink,planReport,type PlanFilter} from './planView.js';
 import {button as b,svg} from './ui.js';
 import type {WeeklyReview} from './week.js';
 
@@ -56,14 +57,17 @@ function overview(w:WeeklyReview){
   }
   return `練習した${units.size}単元を順に取り上げて、解き方を覚えているか確かめます。`;
 }
-export function weekPanel(w:WeeklyReview){
+export function weekPanel(w:WeeklyReview,filter?:PlanFilter){
+  if(filter?.open)return planReport(w,filter);
   const {today,days,done,pending}=w;
   const from=days[0].date,to=days.at(-1)!.date;
+  const earned=w.log.days.find(d=>d.date===from&&d.done&&d.step!==today);
   const action=pending?(done?'追加の続き':'続きから'):done?'もう５問':'今日の５問';
   const status=done?'５問達成':pending?`あと${remaining(w)}問`:'';
   const rows=days.map((row,i)=>{
     const {date,step,assessment}=row;
-    const mark=assessment?.focus&&step===w.advice.choices[0]?.pair.step?'<span class="week-priority">重点</span>':'';
+    const mark=row.carry?`<span class="week-carry">${row.carry.weak?'再練習':row.carry.earlier?'前回分':'前週分'}</span>`:
+      assessment?.focus&&step===w.advice.choices[0]?.pair.step?'<span class="week-priority">重点</span>':'';
     const focus=i===0?`<div class="week-start">${status?`<span>${done?svg('check'):''}${status}</span>`:''}
       ${b('today',svg('play')+action,'study-go',`aria-label="今日の復習　${shortUnit(today)}　${action}"`)}</div>`:'';
     return `<li${i===0?' aria-current="date"':''}>
@@ -75,12 +79,19 @@ export function weekPanel(w:WeeklyReview){
   return `<div class="week-plan" id="weekplan" role="group" aria-labelledby="week-title">
     <div class="week-head"><h3 id="week-title" tabindex="-1">${svg('calendar')}１週間の復習計画</h3>
       <span>${dateLabel(from)}〜${dateLabel(to)}<b>１日５問</b></span></div>
+    ${planLink(w)}
+    ${earned?`<p>今日は変更前の「${shortUnit(earned.step)}」で達成済みです。変更後の単元は追加で練習できます。</p>`:''}
     <p>${overview(w)}</p>
+    ${days.some(d=>d.carry)?`<p class="carry-hint">${[
+      days.some(d=>d.carry&&!d.carry.weak&&!d.carry.earlier)?'「前週分」は前の週に取り組めなかった単元です。':'',
+      days.some(d=>d.carry?.earlier&&!d.carry.weak)?'「前回分」はお休みの前に取り組めなかった単元です。':'',
+      days.some(d=>d.carry?.weak)?'「再練習」は復習しても難しかった単元です。':''
+    ].join('')}</p>`:''}
     <ol>${rows}</ol>
     <details class="week-explain"><summary>計画の立て方と使い方</summary>
       <p>ホームの「きょうのふくしゅう」で、今日の単元を５問練習できます。同じ単元の復習が途中なら、続きから始めます。今日の単元の復習を５問終えると、今日の分が達成になります。達成後も、もう５問練習できます。</p>
       <p>直近１週間とその前の１週間のアドバイスから、優先度の高い単元に多くの日を配分します。空いた日は、練習範囲の上限内で、これまでに取り組んだ単元を確認します。</p>
-      <p>端末の日付に合わせて今日から７日間を表示します。取り組みや上限の変更に応じて予定を見直します。休んだ日の分が翌日に増えることはありません。</p>
+      <p>端末の日付に合わせて今日から７日間を表示します。グラフは最初の計画から７日ずつ区切ります。取り組みや上限の変更に応じて予定を見直します。休んだ日の分が翌日に増えることはありません。</p>
     </details>
   </div>`;
 }

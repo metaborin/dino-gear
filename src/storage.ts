@@ -6,7 +6,7 @@ import {localDay,schoolLimit} from './calendar.js';
 import {sameProblem,validScope,type Score,type Study} from './study.js';
 import {trendLimit,type ReviewPoint} from './trends.js';
 import {realDay} from './period.js';
-import {weekSize} from './week.js';
+import {validPlanLog,weekSize} from './planLog.js';
 
 export const key='dino-gear.rescue.v1';
 const int=(n:number,max=Number.MAX_SAFE_INTEGER,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -156,6 +156,7 @@ export function parse(raw: string): Player | undefined {
     // Early v1 notebooks predate the home picker.
     if (!ids.has(p.hero)) p.hero=-1;
     const dates=new Set(p.days);
+    if(p.planLog!==undefined&&!validPlanLog(p.planLog,validScore,dates))delete p.planLog;
     if (![...p.cards,...p.queue].every((c,i)=>dates.has(c.day)&&(!legacy||c.day===p.days[i])&&validProblem(c.problem))) return;
     if (!p.reports.every(r=>day(r.day) && int(r.id) && validStep(r.step) && int(r.slot,goals.length-1) &&
       int(r.ally,maxId,-1) && r.results.length===5 && r.results.every(result))) return;

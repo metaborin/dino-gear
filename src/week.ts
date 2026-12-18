@@ -1,4 +1,6 @@
 import {reviewPlan,type Assessment} from './advice.js';
+import {reserveReviews} from './carry.js';
+import {addCompletion,logOf,weekSize,withForecast} from './planLog.js';
 import {localDay} from './calendar.js';
 import {comparePeriods} from './compare.js';
 import {dailyOf} from './days.js';
@@ -9,7 +11,7 @@ import {canPractice,focusTopics,studyOf} from './study.js';
 // Seven local calendar days, including today. This small, optional bookmark
 // keeps announced dates stable across reopens. Actual scores live in Study.
 export type ReviewWeek={day:string;steps:number[];visits:number[];done?:true};
-export const weekSize=7;
+export {weekSize} from './planLog.js';
 
 function allocation(eligible:number[],priorities:number){
   const count=eligible.length;
@@ -42,7 +44,7 @@ function distribute(topics:number[],weights:number[],prior:number[],today:number
   return steps;
 }
 
-export function weeklyReview(p:Player,day=localDay(),study=studyOf(p)){
+export function weeklyReview(p:Player,day=localDay(),study=studyOf(p),replan=false){
   const allowed=(i:number)=>canPractice(p,i,study);
   const comparison=comparePeriods(dailyOf(p,study),initialPeriod(),day)!;
   const advice=reviewPlan(comparison,-1,allowed);
@@ -64,9 +66,16 @@ export function weeklyReview(p:Player,day=localDay(),study=studyOf(p)){
     !!m&&m.drill==='unit'&&m.step===step&&m.results.length<5);
   // A change of comparison window at midnight must not displace the
   // lesson already shown for this date. A new family limit takes priority.
-  const today=prior.length&&inScope(prior[0])?prior[0]:topics[0];
-  const done=age===0&&!!saved?.done&&today===prior[0];
-  const steps=distribute(topics,weights,prior,today);
+  const log=logOf(p,day);
+  const pinned=!!prior.length&&inScope(prior[0]);
+  // Reopening the same plan must not reshuffle the non-priority slots
+  // displaced by a catch-up. Rebalance after a set or range change.
+  const fixed=!replan&&!!p.planLog&&age===0&&prior.every(inScope);
+  const steps=fixed?prior:distribute(topics,weights,prior,pinned?prior[0]:topics[0]);
+  const carry=reserveReviews(log,day,steps,pinned,inScope,fixed,advice.focus.length?ranked:[]);
+  const today=steps[0];
+  const done=(age===0&&!!saved?.done&&today===prior[0])||
+    log.days.some(d=>d.date===day&&d.step===today&&d.done);
   const visits:number[]=[];
   for(const [i,step] of steps.entries()){
     const last=i?steps.lastIndexOf(step,i-1):-1;
@@ -77,8 +86,8 @@ export function weeklyReview(p:Player,day=localDay(),study=studyOf(p)){
   const pending=open(today);
   const assessments=new Map<number,Assessment>(advice.items.map(x=>[x.pair.step,x]));
   const days=steps.map((step,i)=>({step,date:shift(day,i),assessment:assessments.get(step),
-    visit:visits[i]}));
-  return {snapshot,comparison,advice,days,today,pending,done,first};
+    visit:visits[i],carry:carry[i]}));
+  return {snapshot,comparison,advice,days,today,pending,done,first,log,limit:p.settings.limit};
 }
 export type WeeklyReview=ReturnType<typeof weeklyReview>;
 
@@ -87,16 +96,27 @@ export type WeeklyReview=ReturnType<typeof weeklyReview>;
 export function rememberWeek(p:Player,week=weeklyReview(p)){
   if(week.first&&!p.reviewWeek)return false;
   const previous=p.reviewWeek,next=week.snapshot;
-  if(previous?.day===next.day&&previous.done===next.done&&
+  if(p.planLog&&previous?.day===next.day&&previous.done===next.done&&
     previous.steps.every((s,i)=>s===next.steps[i]&&previous.visits[i]===next.visits[i]))return false;
-  p.reviewWeek=next;
+  saveWeek(p,week);
   return true;
+}
+
+export function saveWeek(p:Player,week:WeeklyReview){
+  const log=withForecast(week.log,week.snapshot);
+  p.planLog=log;
+  p.reviewWeek=week.snapshot;
+  return log;
 }
 
 export function updateWeek(p:Player,m:Mission,day:string){
   if(!p.reviewWeek)return;
   // The day is pinned even if a perfect last answer changed the ranking.
-  const next=weeklyReview(p,day).snapshot;
-  if(m.drill==='unit'&&m.step===next.steps[0])next.done=true;
-  p.reviewWeek=next;
+  const study=studyOf(p);
+  const week=weeklyReview(p,day,study);
+  if(m.drill==='unit'&&m.step===week.today){
+    week.snapshot.done=true;
+    addCompletion(saveWeek(p,week),day,m,p);
+  }
+  saveWeek(p,weeklyReview(p,day,study,true));
 }

@@ -7,7 +7,8 @@ import {localDay,schoolLimit} from './calendar.js';
 import {mixPlan,mixQuestions,mixReview} from './adaptive.js';
 import {drillQuestions,recordAttempt,sameProblem,type Drill,type Study} from './study.js';
 import {recordReview} from './trends.js';
-import {weeklyReview,updateWeek,type ReviewWeek} from './week.js';
+import {saveWeek,weeklyReview,updateWeek,type ReviewWeek} from './week.js';
+import type {PlanLog} from './planLog.js';
 export {localDay} from './calendar.js';
 import {goals, members, regionOf, regions, roster, weight} from './islands.js';
 
@@ -38,7 +39,7 @@ export type Player = {
   version: 3; revision: number; nextId: number; mixClears?: number; drillClears?: number; study?: Study;
   power: number; repeats: number; paused: Mission[]; habitat?: number;
   settings: Settings; days: string[]; stage: number; streak: number[]; visits: number[];
-  reviews: Review[]; reports: Report[]; active?: Mission; reviewWeek?: ReviewWeek;
+  reviews: Review[]; reports: Report[]; active?: Mission; reviewWeek?: ReviewWeek; planLog?: PlanLog;
   queue: Ticket[]; cards: Card[]; ally: number; hero: number; used: number; gear: number;
 };
 
@@ -167,7 +168,7 @@ export function startDrill(p:Player,kind:Drill,unit=-1,random:Random=Math.random
 // review of that unit, including an existing answer or hint.
 export function startToday(p:Player,day=localDay(),random:Random=Math.random){
   const week=weeklyReview(p,day);
-  p.reviewWeek=week.snapshot;
+  saveWeek(p,week);
   if(week.pending)return activate(p,week.pending);
   if(!week.first)return startDrill(p,'unit',week.today,random);
   // A new player has no evidence to rank yet. The starter is the simplest

@@ -6,7 +6,7 @@ import { localDay, schoolLimit } from './calendar.js';
 import { sameProblem, validScope } from './study.js';
 import { trendLimit } from './trends.js';
 import { realDay } from './period.js';
-import { weekSize } from './week.js';
+import { validPlanLog, weekSize } from './planLog.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -194,6 +194,8 @@ export function parse(raw) {
         if (!ids.has(p.hero))
             p.hero = -1;
         const dates = new Set(p.days);
+        if (p.planLog !== undefined && !validPlanLog(p.planLog, validScore, dates))
+            delete p.planLog;
         if (![...p.cards, ...p.queue].every((c, i) => dates.has(c.day) && (!legacy || c.day === p.days[i]) && validProblem(c.problem)))
             return;
         if (!p.reports.every(r => day(r.day) && int(r.id) && validStep(r.step) && int(r.slot, goals.length - 1) &&

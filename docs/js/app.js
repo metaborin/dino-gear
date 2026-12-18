@@ -15,7 +15,8 @@ import { measureKeys, measures } from './compare.js';
 import { moveDay } from './dailyView.js';
 import { previewPoint } from './trendView.js';
 import { studyOf } from './study.js';
-import { rememberWeek } from './week.js';
+import { rememberWeek, weeklyReview } from './week.js';
+import { initialPlanFilter } from './planView.js';
 import { helpVoice, howto } from './path.js';
 import { confirmReset, parents } from './parents.js';
 import { fx, readAloud, silence, stopSpeech, unlock } from './sound.js';
@@ -31,6 +32,7 @@ let fromBook = false, previewId = Math.max(0, p.hero), previewTier = 0, training
 let trial;
 let reunion = false, crewFilter = -1;
 let filters = defaultFilter();
+let planFilter = initialPlanFilter();
 let spoken = false, walking = false;
 let modelStep = null;
 let modelTimer = 0, toastTimer = 0, lockUntil = 0, hintGuard = 0;
@@ -148,7 +150,7 @@ function render(focusAction = '', placed = false) {
             view = detail(p, selected, screen === 'new', moving, screen === 'new' && reunion);
             break;
         case 'parent':
-            view = parents(p, cache, previewId, previewTier);
+            view = parents(p, cache, previewId, previewTier, planFilter);
             break;
         case 'confirm':
             view = confirmReset();
@@ -440,6 +442,18 @@ function refreshPeriod(focus = '', control = '') {
     live.textContent = [stage.querySelector('#day-topic option:checked')?.textContent,
         stage.querySelector('.period-range')?.textContent, summary].join('　');
 }
+function refreshPlan(control = '', action = '', jump = false) {
+    redrawInPlace(control, action);
+    const panel = document.getElementById('weekplan');
+    if (jump)
+        panel?.scrollIntoView({ block: 'start' });
+    if (!planFilter.open)
+        return;
+    const selected = stage.querySelector('#plan-range option:checked')?.textContent;
+    live.textContent = [selected ?? stage.querySelector('.plan-period')?.textContent,
+        stage.querySelector('.plan-score')?.textContent,
+        stage.querySelector('.plan-measures [aria-pressed=true]')?.textContent].filter(Boolean).join('。');
+}
 function handle(action, keyboard = false) {
     if (playing() || !fresh())
         return;
@@ -462,8 +476,34 @@ function handle(action, keyboard = false) {
         case 'parent':
             if (rememberWeek(p) && !save())
                 return;
+            planFilter = initialPlanFilter();
             go('parent');
             break;
+        case 'planstats': {
+            if (screen !== 'parent')
+                return;
+            if (arg === 'open' || arg === 'close') {
+                planFilter = { ...initialPlanFilter(), open: arg === 'open' };
+                refreshPlan(keyboard && planFilter.open ? 'week-title' : '', keyboard && !planFilter.open ? 'planstats-open' : '', true);
+                return;
+            }
+            if (!planFilter.open)
+                return;
+            if (arg === 'correct' || arg === 'solo') {
+                planFilter.metric = arg;
+                refreshPlan('', keyboard ? action : '');
+                return;
+            }
+            const range = document.querySelector('#plan-range');
+            if (!range)
+                return;
+            const i = arg === 'older' ? range.selectedIndex + 1 : arg === 'newer' ? range.selectedIndex - 1 : arg === 'week' ? Number(item) : -1;
+            if (!Number.isInteger(i) || i < 0 || i >= range.options.length)
+                return;
+            planFilter.index = i;
+            refreshPlan(keyboard ? 'plan-range' : '', '', arg === 'week');
+            return;
+        }
         case 'advice':
             if (screen !== 'parent')
                 return;
@@ -879,6 +919,10 @@ document.addEventListener('keydown', e => {
         return;
     const focused = e.target.closest('button');
     if (e.key === 'Escape') {
+        if (screen === 'parent' && planFilter.open) {
+            dispatch('planstats-close', true);
+            return;
+        }
         const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : (screen === 'confirm' || screen === 'records') ? 'parent' : screen === 'team' ? 'growthBack' : screen === 'card' || (screen === 'heroes' && fromBook) ? 'gallery' : 'home';
         if (screen !== 'home')
             dispatch(back, true);
@@ -915,6 +959,11 @@ stage.addEventListener('input', e => {
 });
 stage.addEventListener('change', e => {
     const el = e.target;
+    if (screen === 'parent' && el.id === 'plan-range' && planFilter.open && fresh()) {
+        planFilter.index = Number(el.value);
+        refreshPlan(el.id);
+        return;
+    }
     if (screen === 'records' && el.id === 'day-topic' && filters.tab === 'daily' && fresh()) {
         if (!applyPeriodDates()) {
             el.value = String(filters.step);
@@ -958,7 +1007,7 @@ stage.addEventListener('change', e => {
             s.limit = value;
             if (s.fixed > value)
                 s.fixed = value;
-            rememberWeek(p);
+            rememberWeek(p, weeklyReview(p, localDay(), studyOf(p), true));
             break;
         case 'fixed':
             if (value === -2) {
@@ -1015,6 +1064,10 @@ window.addEventListener('storage', e => { if (e.key === key || e.key === null)
 function refreshDate() {
     if (document.hidden || playing() || screenDay === localDay() || !['home', 'parent', 'units', 'records'].includes(screen))
         return;
+    if (screen === 'parent') {
+        if (!fresh() || (rememberWeek(p) && !save()))
+            return;
+    }
     redrawInPlace();
 }
 function nextDay() {

@@ -3,7 +3,7 @@ import { localDay, schoolLimit } from './calendar.js';
 import { mixPlan, mixQuestions, mixReview } from './adaptive.js';
 import { drillQuestions, recordAttempt, sameProblem } from './study.js';
 import { recordReview } from './trends.js';
-import { weeklyReview, updateWeek } from './week.js';
+import { saveWeek, weeklyReview, updateWeek } from './week.js';
 export { localDay } from './calendar.js';
 import { goals, members, regionOf, regions, roster, weight } from './islands.js';
 export function newPlayer() {
@@ -136,7 +136,7 @@ export function startDrill(p, kind, unit = -1, random = Math.random, index) {
 // review of that unit, including an existing answer or hint.
 export function startToday(p, day = localDay(), random = Math.random) {
     const week = weeklyReview(p, day);
-    p.reviewWeek = week.snapshot;
+    saveWeek(p, week);
     if (week.pending)
         return activate(p, week.pending);
     if (!week.first)
