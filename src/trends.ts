@@ -1,6 +1,7 @@
 import type {Result} from './math.js';
 import type {Player,Report} from './session.js';
-import {firstAnswer,studyOf,sumScores,type Metric,type Score,type Study} from './study.js';
+import {attempts} from './days.js';
+import {studyOf,sumScores,type Metric,type Score,type Study} from './study.js';
 
 // Keep snapshots of completed reviews even after detailed reports roll off.
 // Only retain the aggregate and the topics actually answered in this set.
@@ -16,21 +17,6 @@ function subtract(s:Score,v:Score) {
   s.total-=v.total;s.correct-=v.correct;s.solo-=v.solo;
   return s.total>=s.correct&&s.correct>=s.solo&&s.solo>=0;
 }
-function attempts(results:Iterable<Result>) {
-  const units=new Map<number,Score>();
-  for(const r of results){
-    const outcome=firstAnswer(r);
-    if(!outcome)continue;
-    const step=r.problem.step;
-    const s=units.get(step)??{total:0,correct:0,solo:0};
-    s.total++;
-    if(outcome!=='wrong')s.correct++;
-    if(outcome==='solo')s.solo++;
-    units.set(step,s);
-  }
-  return units;
-}
-
 function* unfinished(p:Player):Iterable<Result> {
   for(const m of [...p.paused,p.active]){
     if(!m||m.results.length===5)continue;

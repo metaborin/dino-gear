@@ -5,6 +5,7 @@ import { guide } from './hints.js';
 import { localDay, schoolLimit } from './calendar.js';
 import { sameProblem, validScope } from './study.js';
 import { trendLimit } from './trends.js';
+import { realDay } from './period.js';
 export const key = 'dino-gear.rescue.v1';
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
@@ -43,6 +44,30 @@ function validTrend(points) {
         }
         if (count > 5)
             return false;
+    }
+    return true;
+}
+function validDays({ scores, daily }) {
+    if (!Array.isArray(daily))
+        return false;
+    const remaining = scores.map(s => ({ ...s })), seen = new Set();
+    for (const d of daily) {
+        if (!d || !realDay(d.day) || seen.has(d.day) || !Array.isArray(d.units) || d.units.length > levels.length ||
+            (d.legacy !== undefined && !bool(d.legacy)) || (d.partial !== undefined && !bool(d.partial)))
+            return false;
+        seen.add(d.day);
+        const topics = new Set();
+        for (const u of d.units) {
+            if (!u || !validStep(u.step) || topics.has(u.step) || !validScore(u) || !u.total)
+                return false;
+            topics.add(u.step);
+            const left = remaining[u.step];
+            left.total -= u.total;
+            left.correct -= u.correct;
+            left.solo -= u.solo;
+            if (!validScore(left))
+                return false;
+        }
     }
     return true;
 }
@@ -115,6 +140,8 @@ export function parse(raw) {
         // losing the ledger, rewards, or paused work.
         if (p.study?.trend !== undefined && !validTrend(p.study.trend))
             delete p.study.trend;
+        if (p.study?.daily !== undefined && !validDays(p.study))
+            delete p.study.daily;
         if (v.sequence !== undefined && (!bool(v.sequence) || v.sequence && v.fixed !== -1))
             return;
         if (!validStep(v.limit) || !int(v.fixed, v.limit, -1) || !bool(v.sound) || !int(v.volume, 100)

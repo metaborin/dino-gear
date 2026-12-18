@@ -47,6 +47,7 @@ const icons={
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
   bolt:'<path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor"/>',
   home:'<path d="m3 11 9-8 9 8m-16-1v10h5v-6h4v6h5V10"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18M7.5 14h.2M12 14h.2M16.5 14h.2M7.5 17.5h.2M12 17.5h.2"/>',
   trend:'<path d="M3 3v18h18M6.5 15l4.5-5 3.5 3L21 5M15.5 5H21v5.5"/>',
   chart:'<path d="M3 3v18h18M7 16v-4m5 4V5m5 11V9" />',
   replay:'<path d="M4 10a8 8 0 1 1 0 5M3 4v6h6"/>',

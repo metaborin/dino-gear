@@ -1,4 +1,5 @@
-import { firstAnswer, studyOf, sumScores } from './study.js';
+import { attempts } from './days.js';
+import { studyOf, sumScores } from './study.js';
 export const trendLimit = 365;
 export const pageLength = 5;
 function subtract(s, v) {
@@ -6,23 +7,6 @@ function subtract(s, v) {
     s.correct -= v.correct;
     s.solo -= v.solo;
     return s.total >= s.correct && s.correct >= s.solo && s.solo >= 0;
-}
-function attempts(results) {
-    const units = new Map();
-    for (const r of results) {
-        const outcome = firstAnswer(r);
-        if (!outcome)
-            continue;
-        const step = r.problem.step;
-        const s = units.get(step) ?? { total: 0, correct: 0, solo: 0 };
-        s.total++;
-        if (outcome !== 'wrong')
-            s.correct++;
-        if (outcome === 'solo')
-            s.solo++;
-        units.set(step, s);
-    }
-    return units;
 }
 function* unfinished(p) {
     for (const m of [...p.paused, p.active]) {

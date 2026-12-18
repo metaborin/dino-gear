@@ -2,12 +2,14 @@ import {answer,expression,levels,pick,pool,range,shuffle,type Problem,type Rando
 import {practiceNeeds} from './adaptive.js';
 import type {Exercise,Player} from './session.js';
 import type {ReviewPoint} from './trends.js';
+import {dailyOf,firstAnswer,recordDay,type DayRecord} from './days.js';
+export {firstAnswer} from './days.js';
 
 export type Score={total:number;correct:number;solo:number};
 export type Miss={
   problem:Problem;count:number;day?:string;guess?:number;solved:boolean;
 };
-export type Study={scores:Score[];mistakes:Miss[];trend?:ReviewPoint[]};
+export type Study={scores:Score[];mistakes:Miss[];trend?:ReviewPoint[];daily?:DayRecord[]};
 export type Metric='correct'|'solo';
 export type MistakeScope={step:number;show:'all'|'open'|'solved'};
 export type Drill='mistakes'|'unit'|MistakeScope;
@@ -35,14 +37,6 @@ function add(study:Study,problem:Problem,correct:boolean,solo:boolean,day?:strin
   const previous=at<0?undefined:study.mistakes.splice(at,1)[0];
   study.mistakes.unshift({problem:{...problem},count:(previous?.count??0)+1,solved:false,
     ...(day?{day}:{}),...(guess===undefined?{}:{guess})});
-}
-
-// First submitted answer. A hint alone is not a mistake, and a worked
-// example with no answer (or an unknown legacy result) has no denominator.
-export function firstAnswer(r:Result) {
-  if(r.wrong)return 'wrong';
-  if(r.outcome==='self')return 'solo';
-  if(r.outcome==='help'&&r.wrong===0)return 'help';
 }
 
 // Import only known first attempts from the old, rolling 30-set log. Helpers
@@ -88,9 +82,12 @@ export function recordAttempt(p:Player,ex:Exercise,day:string,showModel:boolean)
   // Snapshot old results before a worked example or a retry can roll the
   // oldest report off the end of the log, even without a new first answer.
   p.study??=studyOf(p);
+  p.study.daily??=dailyOf(p,p.study);
   if(showModel||ex.wrong)return;
   const guess=Number(ex.input),correct=guess===answer(ex.problem);
-  add(p.study,ex.problem,correct,correct&&!ex.helped,day,guess);
+  const solo=correct&&!ex.helped;
+  add(p.study,ex.problem,correct,solo,day,guess);
+  recordDay(p.study.daily,day,ex.problem.step,correct,solo);
 }
 export function solvedCount(p:Player,results:Result[]) {
   const {mistakes}=studyOf(p);

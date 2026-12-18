@@ -1,5 +1,7 @@
 import { answer, expression, levels, pick, pool, range, shuffle } from './math.js';
 import { practiceNeeds } from './adaptive.js';
+import { dailyOf, firstAnswer, recordDay } from './days.js';
+export { firstAnswer } from './days.js';
 export function rate(s, metric = 'correct', decimal = false) {
     if (!s.total)
         return '—';
@@ -30,16 +32,6 @@ function add(study, problem, correct, solo, day, guess) {
     const previous = at < 0 ? undefined : study.mistakes.splice(at, 1)[0];
     study.mistakes.unshift({ problem: { ...problem }, count: (previous?.count ?? 0) + 1, solved: false,
         ...(day ? { day } : {}), ...(guess === undefined ? {} : { guess }) });
-}
-// First submitted answer. A hint alone is not a mistake, and a worked
-// example with no answer (or an unknown legacy result) has no denominator.
-export function firstAnswer(r) {
-    if (r.wrong)
-        return 'wrong';
-    if (r.outcome === 'self')
-        return 'solo';
-    if (r.outcome === 'help' && r.wrong === 0)
-        return 'help';
 }
 // Import only known first attempts from the old, rolling 30-set log. Helpers
 // and worked examples used to include both missed and unattempted questions.
@@ -96,10 +88,13 @@ export function recordAttempt(p, ex, day, showModel) {
     // Snapshot old results before a worked example or a retry can roll the
     // oldest report off the end of the log, even without a new first answer.
     p.study ??= studyOf(p);
+    p.study.daily ??= dailyOf(p, p.study);
     if (showModel || ex.wrong)
         return;
     const guess = Number(ex.input), correct = guess === answer(ex.problem);
-    add(p.study, ex.problem, correct, correct && !ex.helped, day, guess);
+    const solo = correct && !ex.helped;
+    add(p.study, ex.problem, correct, solo, day, guess);
+    recordDay(p.study.daily, day, ex.problem.step, correct, solo);
 }
 export function solvedCount(p, results) {
     const { mistakes } = studyOf(p);

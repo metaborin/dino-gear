@@ -1,4 +1,7 @@
-import {dateLabel} from './calendar.js';
+import {dateLabel,localDay} from './calendar.js';
+import {dailyOf} from './days.js';
+import {dailyView,periods} from './dailyView.js';
+import {dayScore,initialPeriod,type Period} from './period.js';
 import {equation,levels} from './math.js';
 import {shortUnit} from './modes.js';
 import type {Player} from './session.js';
@@ -7,18 +10,21 @@ import {historyOf,type ReviewPoint} from './trends.js';
 import {trendView,type TrendFilter} from './trendView.js';
 import {button as b,disabled,statusBar,svg} from './ui.js';
 
-export type RecordFilter=MistakeScope & TrendFilter & {tab:'scores'|'errors'|'trend'};
-export const defaultFilter=():RecordFilter=>({tab:'scores',step:-1,show:'all',page:0,selected:0,metric:'correct'});
+export type RecordFilter=MistakeScope & TrendFilter & {tab:'scores'|'errors'|'trend'|'daily';period:Period};
+export const defaultFilter=():RecordFilter=>({tab:'scores',step:-1,show:'all',page:0,selected:0,metric:'correct',period:initialPeriod()});
 export const pageSize=8;
 
 export function recordLinks(p:Player,tab?:RecordFilter['tab'],study=studyOf(p),history=historyOf(p,study)){
-  const sum=totals(study);
+  const sum=totals(study),today=localDay();
+  const entry=dailyOf(p,study).find(d=>d.day===today);
+  const count=dayScore(entry,-1).total;
   const open=study.mistakes.filter(m=>!m.solved).length;
-  const link=(key:RecordFilter['tab'],icon:'chart'|'replay'|'trend',label:string,number:string,note:string)=>
+  const link=(key:RecordFilter['tab'],icon:'chart'|'replay'|'trend'|'calendar',label:string,number:string,note:string)=>
     b('records-'+key,`<span>${svg(icon)}${label}</span><strong>${number}</strong><small>${note}</small>${svg('next')}`,
       'record-link '+key,`aria-label="${label}　${number}　${note}" ${tab?'aria-pressed="'+(tab===key)+'"':''}`);
   return `<nav class="record-links" aria-label="成績と復習">
     ${link('scores','chart','単元ごとの正答率',rate(sum,'correct',true),sum.total?`ヒントなし ${rate(sum,'solo',true)}`:'まだ解答なし')}
+    ${link('daily','calendar','期間別の記録',count||!entry?.partial?`今日 ${count}問`:'今日 —','正答率と学習量')}
     ${link('errors','replay','間違えた問題',study.mistakes.length+'式','復習待ち '+open+'式')}
     ${link('trend','trend','復習のグラフ',history.length+'回','正答率の変化')}
   </nav>`;
@@ -40,21 +46,23 @@ function scoreList(p:Player,study:Study,history:ReviewPoint[]) {
   const rows=study.scores.map((s,i)=>{
     const available=canPractice(p,i,study),name=shortUnit(i);
     const stat=s.total?scoreLine(s,'correct','正答率')+scoreLine(s,'solo','ヒントなし'):'<span class="unscored">未解答</span>';
-    const graph=tracked.has(i)?b('records-trend-'+i,svg('trend')+'グラフ','trend-link',
+    const graph=tracked.has(i)?b('records-trend-'+i,svg('trend')+'復習前後','trend-link',
       `aria-label="${name}の復習グラフ"`):'';
+    const activity=s.total?b('records-daily-'+i,svg('calendar')+'日別','trend-link daily-link',`aria-label="${name}の日別グラフ"`):'';
     const incorrect=counts[i]?b('records-errors-'+i,'間違い '+counts[i]+'式'+svg('next'),'error-link',
       `aria-label="${name}の間違えた問題 ${counts[i]}式"`):'';
     const focus=recommended.includes(i);
     const start=available?b('drill-unit-'+i,svg('play')+'５問復習','study-go',`aria-label="${name}を５問復習"`):
       `<span class="muted">${i>p.settings.limit?'上限外':'—'}</span>`;
     return `<li class="score-row${focus?' suggested':''}${s.total?'':' empty'}">
-      <div class="record-name"><b>${name}</b>${focus?'<small>おすすめ</small>':''}${graph}</div>
+      <div class="record-name"><b>${name}</b>${focus?'<small>おすすめ</small>':''}${activity||graph?`<span class="score-links">${activity}${graph}</span>`:''}</div>
       <div class="record-score">${stat}</div>
       <div class="record-errors">${incorrect}</div>
       <div class="record-go">${start}</div></li>`;
   }).join('');
   const sum=totals(study);
   return `<div class="records-heading"><h2>単元ごとの正答率</h2>${b('review',svg('replay')+'ふくしゅうへ','study-go')}</div>
+    ${periods()}
     <p class="description">答えた問題のうち、１回目に正解した割合です。「正答率」はヒントを使った正解を含みます。「ヒントなし」はヒントを見ずに正解した分です。</p>
     ${sum.total?`<div class="score-summary"><b>全単元</b><div class="record-score">${scoreLine(sum,'correct','正答率')}${scoreLine(sum,'solo','ヒントなし')}</div></div>`:''}
     <ul class="score-list">${rows}</ul>
@@ -110,7 +118,9 @@ export function records(p:Player,f:RecordFilter) {
   const study=studyOf(p),history=historyOf(p,study);
   return statusBar('学習記録',b('home',svg('home')+'ホーム','quiet'),'parent','戻る')+`
     <div class="family records">${recordLinks(p,f.tab,study,history)}
-      ${f.tab==='scores'?scoreList(p,study,history):f.tab==='trend'?trendView(p,study,history,f):errorList(p,study,f)}
+      ${f.tab==='scores'?scoreList(p,study,history):
+        f.tab==='daily'?dailyView(p,study,f.period,f.step):
+        f.tab==='trend'?trendView(p,study,history,f):errorList(p,study,f)}
       <p class="record-foot">この端末に保存された記録を表示しています。更新前の履歴は、残っている範囲で集計しています。</p>
       ${b('parent',svg('back')+'おうちの方へ戻る','return-parent')}
     </div>`;

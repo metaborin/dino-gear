@@ -1,0 +1,220 @@
+/* Family view. The summary and both plots use the same dates and topic. */
+.period-tabs,.series-choices{display:grid;background:#e7eff5;border-radius:12px;gap:4px;padding:4px}
+.period-tabs{grid-template-columns:repeat(5,1fr);margin:1em 0}
+.period-tabs button,.series-choices button{border-radius:9px;color:#325673;font-size:16px;font-weight:750;min-height:44px}
+.period-tabs button[aria-pressed=true],.series-choices button[aria-pressed=true]{
+ background:#154363;color:white;box-shadow:0 1px 5px #16395224}
+.period-tabs button:first-child[aria-pressed=true]{background:#036960}
+.family .period-head{min-height:45px;margin-top:.85em}
+.family .day-filter{margin:1em 0;gap:10px}
+.family .period-range{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.52em;line-height:1.45;margin:0;
+ color:#274d67;font-size:16px;font-weight:650}
+.period-range b,.period-plot h3 small{font-size:.87em;background:#e6f0f7;color:#305878;
+ border-radius:7px;line-height:1.5;white-space:nowrap;padding:.18em .5em}
+.period-range .icon{color:#0a628f}
+.custom-dates{display:grid;align-items:end;grid-template-columns:1fr 1fr auto;
+ gap:8px 14px;padding:1em;border:1px solid #cbd9e6;border-radius:13px;background:#f1f6fa}
+.custom-dates label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;font-size:15px;font-weight:700;min-width:0}
+.custom-dates input{display:block;font-size:16px;color:#173752;background:#fff;min-height:45px;
+ border-radius:9px;padding:4px 10px;border:1px solid #8caabf;width:100%;min-width:0}
+#period-error{grid-column:1/-1;color:#992c1e;font-size:14px}
+#period-error:empty{display:none}
+.period-summary,.day-value{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
+.period-summary{gap:12px;margin-bottom:1em}
+.period-summary>div{display:grid;gap:3px 10px;grid-template-columns:auto 1fr;
+ background:#e9f5fd;color:#0d557c;padding:14px 17px;border-radius:12px;align-items:center;line-height:1.4}
+.period-summary>div.correct{color:#006761;background:#e4f7f3}
+.period-summary>div.solo{color:#593a96;background:#f0edfd}
+.period-summary>div>span{grid-column:1/-1;font-size:15px;font-weight:750}
+.period-summary strong{font:900 27px/1.3 var(--numbers);white-space:nowrap}
+.period-summary small{font:600 14px/1.35 var(--body)}
+.period-summary>div>small{text-align:right}
+.family .archive-note{font-size:14px;color:#4b6477;margin:.6em 0}
+.daily-charts{--axis:50px;--edge:10px;--correct:#007971;--solo:#6944b5;--amount:#1876a6;
+ --grid:#cbd8e3;border:1px solid #c1d5df;border-radius:16px;background:#fff;padding:20px 22px 14px;
+ font-variant-numeric:tabular-nums}
+.daily-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.family .daily-charts h3{font-size:19px;line-height:1.35;margin:0;display:flex;align-items:center;gap:.5em}
+.series-choices{grid-template-columns:.72fr 1.15fr 1.5fr;padding:3px;border-radius:11px}
+.series-choices button{padding:.3em .68em;font-size:15px;gap:.38em;min-height:40px}
+.series-choices .correct,.day-value .correct,.period-table .correct{color:#006761}
+.series-choices .solo,.day-value .solo,.period-table .solo{color:#593a96}
+.series-choices .correct:before,.series-choices .solo:before{content:"";display:block;width:.67em;height:.67em;
+ flex:none;background:currentColor;border-radius:50%}
+.series-choices .solo:before{border-radius:1px;rotate:45deg}
+.series-choices .correct[aria-pressed=true]{background:var(--correct)}
+.series-choices .solo[aria-pressed=true]{background:var(--solo)}
+.daily-charts .chart-pages{max-width:580px;margin:1em auto}
+.period-plot{position:relative;--size:calc(100% / var(--days));--band:clamp(3px,var(--size),66px)}
+.day-plot,.day-axis{position:relative;margin-inline:var(--axis) var(--edge)}
+.day-axis{height:36px;margin-top:10px;line-height:1.24;color:#3f6179;
+ display:flex;align-items:center;font-size:13px;font-weight:700;text-align:center}
+.day-axis>span{position:absolute;translate:-50% 0;white-space:nowrap}
+.day-axis>span:first-child:not(:has(small)){translate:max(-50%,-10px) 0}
+.day-axis>span:last-child:not(:has(small)){translate:min(-50%,calc(-100% + 10px)) 0}
+.day-axis>span small{display:block;font-size:12px;font-weight:600}
+.day-axis.bottom{margin-top:5px}
+.day-plot{cursor:crosshair;isolation:isolate}
+.day-plot:before{content:"";position:absolute;top:-4px;bottom:-4px;left:var(--chosen);
+ width:var(--band);translate:-50% 0;border-radius:7px;background:#e3f3fc;z-index:-1}
+.day-plot .gridline{border-bottom:1px dashed var(--grid)}
+.day-plot .gridline i{white-space:nowrap}
+.day-plot .gridline:last-of-type{border-bottom-style:solid}
+.day-plot>*{pointer-events:none}
+.day-plot.ratios{height:clamp(145px,20cqw,188px);margin-top:13px;margin-bottom:33px}
+.period-series,.period-series>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.period-series.correct{color:var(--correct)}
+.period-series.solo{color:var(--solo)}
+.period-series i{position:absolute;width:11px;height:11px;border-radius:50%;
+ color:inherit;border:2px solid currentColor;background:white;translate:-50% 50%}
+.period-series.solo i{border-radius:1px;width:7px;height:7px;background:currentColor;border:0;rotate:45deg}
+.dense .period-series i{width:7px;height:7px;border-width:1.6px}
+.dense .period-series.solo i{width:5px;height:5px;border:0}
+.plot-empty{text-wrap:balance;position:absolute;inset:50% auto auto 50%;translate:-50% -50%;width:max-content;max-width:98%;
+ border:1px solid #cddee9;color:#34516a;background:white;padding:.72em 1em;border-radius:10px;text-align:center;font-size:15px}
+.day-plot.amounts{height:clamp(76px,11.6cqw,110px);margin-top:32px;display:grid;
+ grid-template-columns:repeat(var(--days),minmax(0,1fr));align-items:end;justify-items:center;border-bottom:1px solid #a6bfd2}
+.day-bar{position:relative;width:clamp(2px,66%,42px);background:#589fc8;border-radius:5px 5px 0 0}
+.day-bar.chosen{background:var(--amount)}
+.day-bar b{position:absolute;bottom:calc(100% + 3px);left:50%;translate:-50% 0;
+ font:800 14px/1.28 var(--numbers);color:#21587b}
+.dense .day-bar{border-radius:2px 2px 0 0}
+#day-cursor{display:block;height:44px;accent-color:#0e699c;cursor:pointer;
+ --plot:calc(100% - var(--axis) - var(--edge));--pad:calc(var(--plot) / var(--days) / 2 - 8px);
+ margin:3px 0 7px calc(var(--axis) + var(--pad));width:calc(var(--plot) - 2 * var(--pad))}
+#day-cursor:focus-visible{outline:2px solid #075b82;outline-offset:0;border-radius:9px}
+.day-value{padding:12px 0;border-radius:11px;border:1px solid #cfdfeb;
+ background:#f3f8fb;line-height:1.5;align-items:center;text-align:center}
+.day-value>span{display:grid;gap:0 6px;justify-content:center;align-items:center;font-size:15px;font-weight:700}
+.day-value>span:first-child{color:#185a7f}
+.day-value strong{white-space:nowrap}
+.day-value>span+span{grid-template-columns:auto auto;border-left:1px solid #bdd4e3}
+.day-value b{font-size:18px;line-height:1.3}
+.day-value small{grid-column:1/-1;font-size:14px;font-weight:600}
+.day-value>small{margin-top:8px;color:#455e71}
+.daily-charts .chart-hint{margin:.85em 0 .1em}
+
+.family .day-table{margin:8px 0}
+.family .day-table summary,.period-units button{color:#114e73}
+.period-units{margin:1.4em 0 1em}
+.period-units p{font-size:15px;color:#456079}
+.period-table{width:100%;border:1px solid #ccdae6;border-spacing:0;border-radius:12px;
+ overflow:hidden;table-layout:fixed;background:white;font-variant-numeric:tabular-nums;margin:.8em 0}
+.period-table :is(th,td){text-align:center;font-size:16px;line-height:1.45;padding:.6em .4em}
+.period-table thead th{background:#e7f1f7;font-size:15px}
+.period-table tbody :is(th,td){border-top:1px solid #d8e4ec;font-weight:700}
+.period-table th:first-child{text-align:left;width:30%;padding-left:1.12em}
+.period-table th:nth-child(2){width:18%}
+.period-table tbody th{font-size:15px}
+.period-table small{display:block;font-weight:500;font-size:13px}
+.period-table .selected{background:#eff9ff}
+.period-units .period-table th[scope=row]{padding-block:.3em}
+.period-units button{word-break:keep-all;text-align:left;justify-content:space-between;font-size:16px;min-height:44px;width:100%;
+ text-decoration:underline;text-underline-offset:3px;gap:.18em}
+.period-units button .icon{width:1em}
+@media(hover:hover){
+ .period-tabs button:hover,.series-choices button:hover,.period-table button:hover{outline:2px solid #619bbe;outline-offset:-2px}
+}
+@container(max-width:819px){
+ .period-summary{gap:9px}
+ .period-summary>div{padding:12px;gap:2px}
+ .period-summary>div>small,.period-summary>div>span{grid-column:1/-1;text-align:center}
+ .period-summary strong{grid-column:1/-1;text-align:center;font-size:24px}
+}
+@container(max-width:716px){
+ .family .period-head{margin-top:.55em}
+ .period-tabs{margin:.72em 0;gap:3px;padding:3px}
+ .period-tabs button{font-size:14px}
+ .family .day-filter{justify-content:center;gap:9px;margin:.65em 0 .9em}
+ .family .period-range{font-size:14px;gap:.36em}
+ .custom-dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:.74em}
+ .custom-dates button{grid-column:1/-1}
+ .custom-dates label{font-size:14px}
+ .custom-dates input{font-size:15px;padding-inline:6px}
+ .daily-charts{--axis:41px;padding:15px}
+ .day-value>span+span{grid-template-columns:auto}
+ .day-value>span{font-size:14px}
+ .day-value small{font-size:13px}
+ .daily-title{gap:8px}
+ .family .daily-charts h3{font-size:17px}
+ .period-table :is(th,td),.period-table thead th,.period-table tbody th,.period-units button{font-size:14px}
+ .period-table th:first-child{padding-left:.74em}
+}
+@container(max-width:519px){
+ .period-summary>div{border-radius:9px;padding:10px 4px}
+ .period-summary{gap:6px;margin-bottom:.76em}
+ .period-summary>div>span,.period-summary small{font-size:13px}
+ .period-summary strong{font-size:21px}
+ .day-filter label{font-size:15px}
+ .period-tabs button{font-size:clamp(12px,3.46cqw,15px);min-height:42px;letter-spacing:-.01em}
+ .period-tabs{grid-template-columns:.78fr 1fr 1fr 1fr 1.24fr}
+ .daily-title{flex-direction:column;align-items:stretch}
+ .series-choices{grid-template-columns:.7fr 1fr 1.44fr}
+ .series-choices button{padding:.3em;min-height:40px;font-size:14px}
+ .daily-charts{--axis:35px;--edge:8px;padding:13px 12px}
+ .day-axis{font-size:12px;margin-top:7px}
+ .day-axis>span small{font-size:11px}
+ .day-bar b{font-size:12px}
+ .day-plot.ratios{height:138px;margin-bottom:25px}
+ .day-plot.amounts{height:74px;margin-top:27px}
+ .plot-empty{font-size:13px;padding:.7em}
+ .day-value>span{font-size:13px}
+ .day-value strong{line-height:1.38;text-wrap:balance;font-size:13px;margin:0 4px}
+ .day-value b{font-size:17px}
+ .day-value small{font-size:12px}
+ .day-value{padding:9px 0}
+ .daily-charts .chart-pages span{font-size:12px}
+ .period-summary small,.period-table small{font-size:12px}
+ .period-table :is(th,td),.period-table thead th,.period-table tbody th,.period-units button{font-size:13px;padding-inline:.2em}
+ .period-table tbody td{font-size:14px}
+ .period-table th:first-child{padding-left:.4em;width:31%}
+ .period-table th:nth-child(2){width:16%}
+ .period-units p,.family .archive-note{font-size:13px}
+ .period-units h3{font-size:17px}
+ .period-units button .icon{display:none}
+ .daily-charts .chart-hint{text-align:left}
+ .custom-dates{padding:.6em;gap:8px}
+ .custom-dates input{font-size:14px;padding-inline:3px;min-height:43px}
+}
+@container(max-width:373px){
+ .family .period-range{font-size:13px;gap:.32em}
+ .period-range .icon{display:none}
+ .period-tabs{gap:2px}
+ .period-tabs button{font-size:12px}
+ .period-summary strong{font-size:18px}
+ .period-summary small{font-size:11.5px}
+ .daily-charts{padding:12px 9px;--axis:32px}
+ .day-plot .gridline i{font-size:10px;right:calc(100% + 3px)}
+ .day-axis{font-size:11px}
+ .daily-charts .series-choices button{font-size:13px}
+ .daily-charts .series-choices button:before{width:.54em;height:.54em}
+ .period-table thead th,.period-table tbody th,.period-units button,.period-table small{font-size:12px}
+ .period-table tbody td{font-size:13px}
+ .day-value b{font-size:16px}
+ .day-value>span,.day-value strong{font-size:12px}
+ .day-value strong{margin-inline:1px}
+ .day-value small{font-size:11px}
+}
+
+.period-heading,.grouping{display:flex;align-items:center;justify-content:space-between}
+.period-heading{gap:16px;flex-wrap:wrap}
+.grouping{background:#edf3f7;padding:3px;gap:2px;border-radius:9px}
+.grouping button{min-height:40px;font-size:14px;color:#355a76;padding:.3em .78em;border-radius:7px}
+.grouping button[aria-pressed=true]{background:white;color:#164d72;box-shadow:0 1px 4px #29456340}
+.period-plot.weekly .ratios{margin-bottom:18px}
+.week-value{margin-bottom:1.4em;background:#f2faf7;border-color:#c1e3da}
+.week-value>span:first-child{color:#005b54}
+@container(max-width:764px){
+ .period-heading,.series-choices{width:100%}
+}
+@container(max-width:443px){
+ .period-heading{gap:5px}
+ .grouping button{font-size:12.5px;padding-inline:.64em}
+ .week-value strong{font-size:12px}
+}
+@container(max-width:353px){
+ .period-heading .grouping{width:100%}
+ .grouping button{font-size:13px;flex:1}
+ .week-value{grid-template-columns:1.26fr 1fr 1fr}
+ .week-value strong{font-size:11.5px}
+}

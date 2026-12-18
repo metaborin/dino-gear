@@ -10,6 +10,8 @@ import { practiceView, lessonVoice } from './practice.js';
 import { reviewHub, units } from './modes.js';
 import { defaultFilter, records } from './records.js';
 import { pageLength } from './trends.js';
+import { bounds, rangeError } from './period.js';
+import { moveDay } from './dailyView.js';
 import { previewPoint } from './trendView.js';
 import { studyOf } from './study.js';
 import { helpVoice, howto } from './path.js';
@@ -403,6 +405,12 @@ function beginReview(mode, item) {
             return startDrill(p, 'unit', miss.problem.step, Math.random, index);
     }
 }
+function refreshPeriod(focus = '', control = '') {
+    redrawInPlace(control, focus);
+    const summary = Array.from(stage.querySelectorAll('.period-summary>div'), item => Array.from(item.children, el => el.textContent).join('　')).join('。');
+    live.textContent = [stage.querySelector('#day-topic option:checked')?.textContent,
+        stage.querySelector('.period-range')?.textContent, summary].join('　');
+}
 function handle(action, keyboard = false) {
     if (playing() || !fresh())
         return;
@@ -424,11 +432,68 @@ function handle(action, keyboard = false) {
             go(cmd);
             break;
         case 'records':
-            if (arg !== 'scores' && arg !== 'errors' && arg !== 'trend')
+            if (arg !== 'scores' && arg !== 'errors' && arg !== 'trend' && arg !== 'daily')
                 return;
             filters = { ...defaultFilter(), tab: arg, step: item === undefined ? -1 : Number(item) };
             go('records');
             break;
+        case 'period': {
+            if (screen !== 'records' || (filters.tab !== 'daily' && filters.tab !== 'scores'))
+                return;
+            if (arg !== 'week' && arg !== 'month' && arg !== 'quarter' && arg !== 'custom')
+                return;
+            filters.tab = 'daily';
+            const current = filters.period;
+            const dates = arg === 'custom' && (!current.from || !current.to) ? bounds(current) : {};
+            filters.period = { ...current, ...dates, span: arg, day: '', window: 0 };
+            refreshPeriod(keyboard ? action : '');
+            break;
+        }
+        case 'applydates': {
+            if (screen !== 'records' || filters.tab !== 'daily' || filters.period.span !== 'custom')
+                return;
+            const from = stage.querySelector('#period-from').value;
+            const to = stage.querySelector('#period-to').value;
+            const error = rangeError(from, to);
+            if (error) {
+                document.getElementById('period-error').textContent = error;
+                return;
+            }
+            filters.period = { ...filters.period, from, to, window: 0, day: '' };
+            refreshPeriod(keyboard ? action : '');
+            break;
+        }
+        case 'series':
+        case 'daypage':
+        case 'dayunit':
+        case 'grouping': {
+            if (screen !== 'records' || filters.tab !== 'daily')
+                return;
+            if (cmd === 'series') {
+                if (arg !== 'both' && arg !== 'correct' && arg !== 'solo')
+                    return;
+                filters.period.series = arg;
+            }
+            else if (cmd === 'grouping') {
+                filters.period.weekly = arg === 'week';
+            }
+            else if (cmd === 'daypage') {
+                const n = Number(arg);
+                if (!Number.isInteger(n) || n < 0)
+                    return;
+                filters.period.window = n;
+                filters.period.day = '';
+            }
+            else {
+                filters.step = arg === 'all' ? -1 : Number(arg);
+                filters.period.day = '';
+                refreshPeriod('', keyboard ? 'day-topic' : '');
+                stage.querySelector('.day-filter')?.scrollIntoView();
+                break;
+            }
+            refreshPeriod(keyboard ? action : '');
+            break;
+        }
         case 'metric':
         case 'trendpoint':
         case 'trendpage': {
@@ -726,6 +791,16 @@ function dispatch(action, keyboard = false, directKey = false) {
         handle(action, keyboard);
 }
 stage.addEventListener('click', e => {
+    const plot = e.target.closest('.day-plot');
+    if (plot && screen === 'records' && filters.tab === 'daily') {
+        const cursor = stage.querySelector('#day-cursor');
+        if (cursor) {
+            const box = plot.getBoundingClientRect();
+            cursor.value = String(Math.floor((e.clientX - box.left) * (Number(cursor.max) + 1) / box.width));
+            moveDay(p, filters.period, filters.step, cursor);
+        }
+        return;
+    }
     const el = e.target.closest('button[data-go]');
     if (el && !el.disabled && stage.contains(el))
         dispatch(el.dataset.go, e.detail === 0);
@@ -770,11 +845,19 @@ stage.addEventListener('input', e => {
     const el = e.target;
     if (screen === 'records' && el.id === 'review-cursor')
         previewPoint(p, filters, el);
+    if (screen === 'records' && el.id === 'day-cursor')
+        moveDay(p, filters.period, filters.step, el);
     if (screen === 'parent' && el.id === 'volume')
         document.getElementById('volume-label').textContent = el.value + '%';
 });
 stage.addEventListener('change', e => {
     const el = e.target;
+    if (screen === 'records' && el.id === 'day-topic' && filters.tab === 'daily' && fresh()) {
+        filters.step = Number(el.value);
+        filters.period.day = '';
+        refreshPeriod('', el.id);
+        return;
+    }
     if (screen === 'records' && el.id === 'review-cursor' && el instanceof HTMLInputElement && fresh()) {
         filters.selected = Number(el.max) - el.valueAsNumber;
         filters.page = Math.floor(filters.selected / pageLength);
@@ -848,11 +931,11 @@ stage.addEventListener('change', e => {
 });
 // Keep an expanded timetable (and any history being compared) visible when
 // the family adjusts the limit or the date changes while reading the page.
-function redrawInPlace(control) {
-    const open = [...stage.querySelectorAll('details')].map(node => node.open);
+function redrawInPlace(control, focusAction = '') {
+    const open = [...stage.querySelectorAll('details')].map(node => node.open ? node.className : null);
     const y = window.scrollY;
-    render();
-    [...stage.querySelectorAll('details')].forEach((entry, i) => { entry.open = !!open[i]; });
+    render(focusAction);
+    [...stage.querySelectorAll('details')].forEach((entry, i) => { entry.open = open[i] === entry.className; });
     if (control)
         document.getElementById(control)?.focus({ preventScroll: true });
     window.scrollTo(0, y);
@@ -862,7 +945,7 @@ window.addEventListener('storage', e => { if (e.key === key || e.key === null)
 // A tablet can sit on home overnight. Update the displayed range when
 // the local date changes, without disturbing a problem already in progress.
 function refreshDate() {
-    if (document.hidden || playing() || screenDay === localDay() || !['home', 'parent', 'units'].includes(screen))
+    if (document.hidden || playing() || screenDay === localDay() || !['home', 'parent', 'units', 'records'].includes(screen))
         return;
     redrawInPlace();
 }
