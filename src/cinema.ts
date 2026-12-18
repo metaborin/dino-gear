@@ -1,4 +1,4 @@
-import {actor,zones} from './islands.js';
+import {actor,rarities,zones} from './islands.js';
 import {fx,prepareCall,silence} from './sound.js';
 import {svg} from './ui.js';
 import type {Settings} from './session.js';
@@ -68,13 +68,13 @@ export function showFilm(kind:Film,gear:number,s:Settings,then:()=>void,preview=
   video.muted=video.defaultMuted=true;
   video.playsInline=true;
   video.disablePictureInPicture=true;
-  const stillName=pod?'pod':rescue?'zone'+gear:file;
+  const stillName=pod?(tier?'pod-'+rarities[tier].key:'pod'):rescue?'zone'+gear:file;
   video.poster='./media/'+(fitting?actor(0,gear,tier-1).file:stillName)+'.webp';
   const src=pod||rescue?stillName:file+'-'+(buddy?'roar':kind);
   video.src='./media/'+src+'.mp4';
-  dialog.className=kind+(fitting?' buddy':'');
+  dialog.className=kind+(pod?' rank'+tier:fitting?' buddy':'');
   panel.replaceChildren(video);
-  caption.innerHTML=rescue?zones[gear]:pod?'カプセル オープン！':cries?name+' <span>'+cry+'</span>':name+'<span>に しんか！</span>';
+  caption.innerHTML=rescue?zones[gear]:pod?(tier?rarities[tier].name+'！':'カプセル オープン！'):cries?name+' <span>'+cry+'</span>':name+'<span>に しんか！</span>';
   skip.innerHTML='とばす'+svg('next');
   dialog.showModal();
   const playSound=()=>{

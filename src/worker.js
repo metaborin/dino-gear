@@ -4,8 +4,8 @@ const prefix = 'dino-gear-' + new URL(base).pathname + '-';
 const cacheName = prefix + BUILD;
 const paths = new Set(FILES.map(path => new URL(path,base).href));
 // Posters and lightweight card loops ship with the game. Full-size movies
-// for 36 additional outfits are loaded on demand or via the family settings.
-const expanded=new Set(FILES.filter(f=>/^media\/buddy\d+-(silver|gold)-(idle|equip|roar)\.mp4$/.test(f)));
+// for every companion and outfit are loaded on demand or via the family settings.
+const expanded=new Set(FILES.filter(f=>/^media\/buddy\d+(?:-(?:silver|gold))?-(idle|equip|roar)\.mp4$/.test(f)));
 const movies=new Set([...expanded].map(f=>new URL(f,base).href));
 const loading=new Map();
 // Copy only byte-identical local media from the previous version. Never
@@ -91,7 +91,9 @@ self.addEventListener('message',event=>{
   if (event.data?.kind==='save-suits') {
     event.waitUntil(prime([...expanded],event.source));
   } else if (event.data?.kind==='prime-suit' && typeof event.data.stem==='string') {
-    const list=['equip','idle','roar'].map(k=>'media/'+event.data.stem+'-'+k+'.mp4');
+    const {stem}=event.data;
+    const actions=/^buddy\d+$/.test(stem)?['idle','roar']:['equip','idle','roar'];
+    const list=actions.map(k=>'media/'+stem+'-'+k+'.mp4');
     if (list.every(file=>expanded.has(file))) event.waitUntil(prime(list));
   }
 });

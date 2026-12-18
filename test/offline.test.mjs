@@ -75,13 +75,22 @@ test('installation contains the playable game, full offline download includes ev
   assert.ok(cacheData.has(base+'media/buddy17-gold.webp'));
   assert.ok(cacheData.has(base+'media/buddy17-gold-card.mp4'));
   assert.ok(!cacheData.has(base+'media/buddy17-gold-idle.mp4'));
+  assert.ok(cacheData.has(base+'media/buddy35-gold-card.mp4'));
+  assert.ok(cacheData.has(base+'media/buddy35-gold.webp'));
+  assert.ok(!cacheData.has(base+'media/buddy35-idle.mp4'));
+  for(const effect of ['rare','super','legend']) {
+    for(const ext of ['.mp4','.webp'])assert.ok(cacheData.has(base+'media/pod-'+effect+ext));
+  }
+  await message({kind:'prime-suit',stem:'buddy35'});
+  assert.ok(cacheData.has(base+'media/buddy35-roar.mp4'));
+  assert.ok(cacheData.has(base+'media/buddy35-idle.mp4'));
   await message({kind:'save-suits'});
-  assert.equal(progress.at(-1).count,108);
-  assert.equal(progress.at(-1).total,108);
+  assert.equal(progress.at(-1).count,288);
+  assert.equal(progress.at(-1).total,288);
   for (const dir of ['media','js']) {
     for(const name of readdirSync('docs/'+dir)) assert.ok(cacheData.has(base+dir+'/'+name),name);
   }
-  for(const path of ['index.html','app.webmanifest','icon-192.png','icon-512.png','icon-180.png','world.css','practice.css','missions.css']) assert.ok(cacheData.has(base+path));
+  for(const path of ['index.html','app.webmanifest','icon-192.png','icon-512.png','icon-180.png','world.css','practice.css','missions.css','rarity.css']) assert.ok(cacheData.has(base+path));
   assert.equal(await (await run('fetch',base+'?from=test')).text(),readFileSync('docs/index.html','utf8'));
   assert.equal(await run('fetch','https://example.test/kyoryu-keisan/'),undefined);
 });
@@ -93,7 +102,7 @@ test('a broken connection keeps the earlier offline version available',async()=>
   assert.deepEqual(activated,[]);
 });
 test('updates reuse identical assets, fetch a stale movie and ignore other scopes',async()=>{
-  const keep='media/rex-idle.mp4',stale='media/buddy17-roar.mp4';
+  const keep='media/rex-idle.mp4',stale='media/buddy17-card.mp4';
   const data=readFileSync('docs/'+keep);
   const prior=new Map([[base+keep,data],[base+stale,Buffer.from('truncated')],['https://example.test/kyoryu-keisan/'+stale,data]]);
   const {run,cacheData,fetched,copied}=worker(false,prior);

@@ -1,13 +1,13 @@
-import { actor, goals, grades, roster, zones } from './islands.js';
-import { expression, range } from './math.js';
-import { clears, companionRank, cores, duplicateCores, equipped, getCard, guarantee, isClear, nextSlot, stars, trainee, unfinished } from './session.js';
+import { actor, goals, grades, members, rarities, rarity, regionOf, regions, regionSize, roster, zones } from './islands.js';
+import { expression } from './math.js';
+import { clears, companionRank, cores, duplicateCores, equipped, getCard, guarantee, isClear, nextRegion, nextSlot, remaining, stars, trainee, unfinished } from './session.js';
 import { button as b, claw, face, glow, image, logo, meter, pad, portrait, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
-import { progress } from './training.js';
+import { crew, progress } from './training.js';
 import { shortUnit, unitButton } from './modes.js';
 export { growth, team } from './training.js';
 const chooseStar = () => b('heroes', svg('swap') + 'しゅやくを えらぶ', 'swap-hero');
 const rank = (card) => card ? ['base', 'silver', 'gold'][companionRank(card)] : 'locked';
-const count = (n) => `<small>${n} / 18 たい</small>`;
+const count = (n) => `<small>${n} / ${roster.length} たい</small>`;
 function fan(p, ids) {
     const pool = Array.from(new Set([...ids, 0, 1, 2])).slice(0, 3);
     return `<span class="fan">${pool.map(id => equipped(p, id) ? image(actor(0, id, equipped(p, id)).file, '', 'fitted') : image('ally' + id)).join('')}</span>`;
@@ -79,30 +79,50 @@ export function results(p, r, animated) {
     </div>
   </div>`;
 }
-export function hangar(p) {
-    const n = p.cards.length, full = n === 18, z = Math.min(2, Math.floor(n / 6)), ready = p.queue.length > 0;
-    const thumbs = range(full ? 18 : 6).map(i => {
-        const id = full ? i : 6 * z + i, owned = !!getCard(p, id);
-        return `<span class="mini ${owned ? '' : 'unknown'}">${owned ? face(id, p.gear, equipped(p, id)) : image('ally' + id, '？')}</span>`;
+function habitats(p, z, drawing = false) {
+    const next = drawing && guarantee(p);
+    return `<nav class="regions habitats" aria-label="${drawing ? 'ガチャの ばしょ' : 'ずかんの ばしょ'}">${regions.map((zone, i) => {
+        const found = regionSize - remaining(p, i).length, complete = found === regionSize;
+        const label = zone.split(' ').map(word => `<span>${word}</span>`).join('');
+        return b((drawing ? 'area-' : 'zone-') + i, image('buddy' + [0, 10, 17, 19, 24, 35][i], '', 'habitat-image') +
+            `<b>${label}</b><small>${complete ? svg('check') : ''}${found} / ${regionSize}</small>`, (i === z ? 'chosen' : '') + (complete ? ' all-found' : ''), `aria-label="${zone}　${found} / ${regionSize}たい" aria-pressed="${i === z}" ${next && complete ? 'disabled' : ''}`);
+    }).join('')}</nav>`;
+}
+function rarityTag(id, small = false) {
+    const tier = rarity[id], label = rarities[tier].name;
+    return `<span class="rarity-tag rank${tier}" aria-label="${label}"><span class="diamonds" aria-hidden="true">${'<i></i>'.repeat(tier + 1)}</span>${small ? '' : label}</span>`;
+}
+export function hangar(p, preferred = p.habitat ?? -1) {
+    const z = nextRegion(p, preferred), ready = p.queue.length > 0, next = guarantee(p);
+    const left = remaining(p, z), full = p.cards.length === roster.length;
+    const thumbs = members(z).map(id => {
+        const owned = !!getCard(p, id), eligible = !owned || !next;
+        const hint = owned ? roster[id][1] : rarity[id] === 2 ? 'スーパー<wbr>レア' : rarities[rarity[id]].name;
+        return `<span class="mini rank${rarity[id]}${eligible ? '' : ' excluded'}" aria-label="${owned ? roster[id][0] : 'まだの なかま'}　${rarities[rarity[id]].name}${eligible ? '' : '　こんかいは おやすみ'}">
+      <span class="mini-art${owned ? '' : ' unknown'}">${owned ? face(id, p.gear, equipped(p, id)) : image('ally' + id)}
+      ${owned ? '<i>' + svg('check') + '</i>' : ''}</span>${rarityTag(id, true)}
+      <small>${hint}</small></span>`;
     }).join('');
     const active = p.active ?? unfinished(p, -1);
-    const next = guarantee(p), again = active ? (isClear(active) ? 'クリアを みる' : 'つづきから') : '５もん スタート';
+    const again = active ? (isClear(active) ? 'クリアを みる' : 'つづきから') : '５もん スタート';
     return statusBar('レスキュー ガチャ', svg('ticket') + ' ' + p.queue.length + 'まい') + `
+  <div class="area-heading"><h2>${next ? 'まだ あえる ばしょを えらぼう' : 'ばしょを えらぼう'}</h2>${b('gallery', 'ずかん' + svg('next'), 'see-book')}</div>
+  ${habitats(p, z, true)}
   <section class="hangar split">
     ${b('draw', image('pod', 'レスキュー カプセル') + '<i class="scan"></i>', 'pod', ready ? 'aria-label="カプセルを あける"' : 'disabled')}
     <div class="sidecopy">
-      <div class="location">${full ? 'ずかん かんせい　18 / 18' : zones[z] + '　' + (n - z * 6) + ' / ６たい'}</div>
-      <h2>${!ready ? '５もんで １かい！' : next ? 'あと ' + (6 - n % 6) + 'たい！' : full ? 'だれの コアかな？' : 'だれが くるかな？'}</h2>
-      <div class="miniatures ${full ? 'complete' : ''}">${thumbs}</div>
+      <div class="location">${regions[z]}　${regionSize - left.length} / ${regionSize} たい${full ? '　ずかん かんせい！' : ''}</div>
+      <h2>${!ready ? '５もんで １かい！' : next ? 'あたらしい なかまだ！' : !left.length ? 'だれの コアかな？' : 'だれが くるかな？'}</h2>
+      <div class="miniatures">${thumbs}</div>
       ${next ? `<p class="guaranteed">${svg('star')}つぎは かならず あたらしい なかま！</p>` :
-        `<p class="bonus-info">${full ? '18たいの だれかに' : 'おなじ なかまが でたら'} <b>${svg('bolt')}コア ＋${duplicateCores}</b></p>`}
+        `<p class="bonus-info">${!left.length ? 'この６たいの だれかに' : 'おなじ なかまが でたら'} <b>${svg('bolt')}コア ＋${duplicateCores}</b></p>`}
       <div class="actions">${ready ? b('draw', 'ガチャを ひく' + svg('next'), 'primary') +
-        `<span>ガチャけん ${p.queue.length}まい</span>` : b('start', again + svg('next'), 'primary') + unitButton()}</div>
+        `<span>ガチャけん １まい</span>` : b('start', again + svg('next'), 'primary') + unitButton()}</div>
     </div>
   </section>`;
 }
-export function heroes(p, fromBook) {
-    const ids = [-1, ...p.cards.map(c => c.id).sort((a, b) => a - b)];
+export function heroes(p, fromBook, filter = -1) {
+    const { ids, filters } = crew(p, filter);
     const choices = ids.map(id => {
         const name = actor(p.gear, id, equipped(p, id)).name;
         const chosen = id === p.hero;
@@ -113,7 +133,7 @@ export function heroes(p, fromBook) {
     return statusBar('ホームの しゅやく', ids.length + ' たい', fromBook ? 'gallery' : 'home', fromBook ? 'ずかん' : 'きちへ') + `
     <section class="roster">
       <h2>${p.cards.length ? 'だれを しゅやくに する？' : 'いまの しゅやくは レックス！'}</h2>
-      <div class="crew-list">${choices.join('')}</div>
+      ${filters}<div class="crew-list">${choices.join('')}</div>
       ${p.cards.length < roster.length ? `<div class="get-more">${image('pod')}<p>ガチャで あえた なかまも<br>しゅやくに できるよ。</p>${b('hangar', 'ガチャへ' + svg('next'), 'secondary')}</div>` : ''}
     </section>`;
 }
@@ -123,7 +143,7 @@ function holo(p, id, large, moving) {
     const badge = card && card.trips >= 3 ? card.trips >= 6 ? 'きん' : 'ぎん' : '';
     const title = card ? roster[id][1] : '？？？';
     const form = card?.gear ? actor(0, id, card.gear) : undefined;
-    const css = 'card ' + rank(card) + (here ? ' chosen' : '') + (large ? ' display-card' : '');
+    const css = 'card rank' + rarity[id] + ' ' + rank(card) + (here ? ' chosen' : '') + (large ? ' display-card' : '');
     const content = `<span class="art">${portrait(id, !!card && moving, large, id === 14 ? 'tall' : '', card?.gear)}
     ${card ? '<span class="foil"></span>' + glow(stars(card)) : '<strong>?</strong>'}
     <span class="number">${pad(id + 1)}${card && id !== 14 ? starBadge(stars(card)) : ''}</span>
@@ -132,21 +152,21 @@ function holo(p, id, large, moving) {
     ${!large && main ? '<span class="main-badge">' + svg('star') + 'しゅやく</span>' : ''}
     ${!large && here ? '<span class="picked">' + (main ? svg('shield') : 'いっしょ') + '</span>' : ''}
     ${large && card ? '<span class="hear-badge">' + svg('burst') + 'なきごえ</span>' : ''}</span>
+    ${rarityTag(id)}
     <span class="idline">${title}${card?.gear ? `<small class="suit-rank grade${card.gear}">${grades[card.gear]}</small>` : badge ? '<small>' + badge + ' カード</small>' : ''}</span>`;
-    const attrs = `aria-label="${name} ${badge ? badge + ' カード' : ''}${form ? ' ' + grades[card.gear] + ' ' + form.name : ''}${card && stars(card) ? ' スター ' + stars(card) : ''}${card?.checked ? ' じぶんで できた' : ''}${here ? ' いっしょ' : ''}${main ? ' ホームの しゅやく' : ''}${card && large ? ' なきごえ' : ''}"`;
+    const attrs = `aria-label="${name} ${rarities[rarity[id]].name} ${badge ? badge + ' カード' : ''}${form ? ' ' + grades[card.gear] + ' ' + form.name : ''}${card && stars(card) ? ' スター ' + stars(card) : ''}${card?.checked ? ' じぶんで できた' : ''}${here ? ' いっしょ' : ''}${main ? ' ホームの しゅやく' : ''}${card && large ? ' なきごえ' : ''}"`;
     if (large && card)
         return b('hear', content, css, attrs);
     return large ? `<div tabindex="0" role="img" class="${css}" ${attrs}>${content}</div>` :
         b('card-' + id, content, css, attrs);
 }
 export function gallery(p, z, moving) {
-    return statusBar('なかまの ずかん', p.cards.length + ' / 18') +
-        `<nav class="regions" aria-label="しま">${zones.map((zone, i) => b('zone-' + i, zone, i === z ? 'chosen' : '', `aria-pressed="${i === z}"`)).join('')}</nav>
-    <div class="deck">${range(6).map(i => holo(p, z * 6 + i, false, moving)).join('')}</div>
+    return statusBar('なかまの ずかん', p.cards.length + ' / ' + roster.length) + habitats(p, z) +
+        `<div class="deck">${members(z).map(id => holo(p, id, false, moving)).join('')}</div>
     <footer class="strip with-heroes">${b('home', 'きちへ', 'quiet')}${chooseStar()}${b('hangar', 'ガチャへ' + svg('next'), 'quiet')}</footer>`;
 }
 export function detail(p, id, reveal, moving, duplicate = false) {
-    const ally = getCard(p, id), a = roster[id], z = Math.floor(id / 6);
+    const ally = getCard(p, id), a = roster[id], z = regionOf(id);
     const trips = ally?.trips ?? 0;
     const badge = trips >= 6 ? 'きん カード！' : `あと ${(trips < 3 ? 3 : 6) - trips}かいで ${trips < 3 ? 'ぎん' : 'きん'}`;
     const memory = ally ? expression(ally.problem) + (ally.problem.op === 'は' ? ' □' : '') : '';
@@ -159,19 +179,21 @@ export function detail(p, id, reveal, moving, duplicate = false) {
     const reunion = ally ? `<div class="trips">${trips}かい いっしょ　${badge}${meter(Math.min(trips, 6))}</div>
     ${actions}
     ${b('practice', (ally.checked ? svg('check') : '') + memory + ' を とく' + svg('next'), 'practice-again')}` : '';
-    const also = p.queue.length ? b('draw', svg('ticket') + 'もう１かい ひく（' + p.queue.length + 'まい）', 'practice-again') :
+    const change = nextRegion(p, z) !== z;
+    const another = guarantee(p) ? svg('star') + 'あたらしい なかまを ひく' : svg('ticket') + 'もう１かい ひく';
+    const also = p.queue.length ? `<div class="draw-again">${change ? '' : b('draw', another, guarantee(p) ? 'practice-again promise' : 'practice-again', `aria-label="もう１かい ひく　のこり ${p.queue.length}まい${guarantee(p) ? '　つぎは あたらしい なかま！' : ''}"`)}${b('hangar', change ? 'あたらしい ばしょへ' : 'ばしょを かえる', 'practice-again')}</div>` :
         b('repeat', (p.active ? (isClear(p.active) ? 'クリアを みる' : 'つづきから') : 'もう５もん') + svg('next'), 'practice-again');
     const bonus = duplicate && ally ? `<div class="bonus-grant"><b>${svg('bolt')}コア ＋${duplicateCores}</b>
     <span>もっている コア ${cores(ally)}こ</span></div>` : '';
     return statusBar(reveal ? duplicate ? 'また あえた！' : 'なかま ゲット！' : 'たいん カード', ally ? soundSwitch(p) : 'No. ' + pad(id + 1), reveal ? 'home' : 'gallery', reveal ? 'きちへ' : 'ずかん') + `
-    <section class="profile split ${reveal ? 'reveal' : ''}">
-      <div class="exhibit">${reveal ? sparkles() : ''}${holo(p, id, true, moving)}</div>
-      <div class="sidecopy"><div class="location">${zones[z]}${id === p.ally ? '　' + svg('shield') + ' サポート' : ''}</div>
+    <section class="profile split rank${rarity[id]} ${reveal ? 'reveal' : ''}">
+      <div class="exhibit">${reveal && moving ? sparkles(24 + rarity[id] * 10) : ''}${holo(p, id, true, moving)}</div>
+      <div class="sidecopy"><div class="location">${regions[z]}${id === p.ally ? '　' + svg('shield') + ' サポート' : ''}</div>
        <h2>${ally ? actor(0, id, ally.gear).name : 'まだ いない なかま'}</h2>
        ${ally ? `<p class="talent">${ally.gear ? actor(0, id, ally.gear).ability : 'とくい　' + a[2]}</p>` +
         (reveal ? `${duplicate ? bonus : `<blockquote>「${a[3]}」</blockquote>`}
        ${actions}${also}` : reunion) :
-        `<p>この しまの ガチャで あえるよ。</p><div class="actions">${b('gallery', 'ずかんへ', 'secondary')}</div>`}
+        `<p>この ばしょの ガチャで あえるよ。</p><div class="actions">${b('hangar', 'この ガチャへ' + svg('next'), 'primary')}${b('gallery', 'ずかんへ', 'secondary')}</div>`}
       </div>
     </section>`;
 }

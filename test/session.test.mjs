@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {drawId} from './draw-helper.mjs';
 import assert from 'node:assert/strict';
 import {answer,expression,pool} from '../docs/js/math.js';
 import {Notebook,parse,key} from '../docs/js/storage.js';
@@ -181,22 +182,22 @@ test('tickets persist in order across many rounds. New arrivals are regional, a 
   assert.equal(p.gear,2);
   assert.equal(p.used,40);
   const remembered=p.queue.slice();
-  for(let i=0;i<18;i++){
-    const card=draw(p,()=>((i%6)+.5)/6);
+  for(let i=0;i<36;i++){
+    const card=drawId(p,i);
     assert.equal(card.day,remembered[i].day);
     assert.deepEqual(card.problem,remembered[i].problem);
     assert.equal(card.id,i);
     p=restored(p);
     assert.equal(getCard(p,card.id).day,date(Math.floor(i/2)));
   }
-  for(let i=0;i<22;i++){
-    const id=i%18,old=getCard(p,id);
-    assert.equal(draw(p,()=>(id+.5)/18),old);
+  for(let i=0;i<4;i++){
+    const id=i*11,old=getCard(p,id);
+    assert.equal(drawId(p,id),old);
     assert.deepEqual(old.problem,remembered[id].problem);
-    assert.equal(old.power,i<18?2:4);
+    assert.equal(old.power,2);
     p=restored(p);
   }
-  assert.equal(new Set(p.cards.map(c=>c.id)).size,18);
+  assert.equal(new Set(p.cards.map(c=>c.id)).size,36);
   assert.equal(draw(p,random),undefined);
   assert.equal(p.queue.length,0);
   assert.equal(finish(p,40).ticket,true);
@@ -291,7 +292,7 @@ test('mixed assistance over 365 simulated days has stable saves and no repeated 
     p.settings.fixed=i%10;
     const grades=Array.from({length:5},()=>random()<.5?'self':random()<.5?'model':'help');
     finish(p,i,grades);
-    if (i<18) {
+    if (i<180) {
       if (random()>.4) p.ally=draw(p,random).id;
       if (random()>.3) charge(p);
     }

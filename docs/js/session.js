@@ -1,7 +1,8 @@
-import { answer, choose, expression, levels, options, pick, warmup } from './math.js';
+import { answer, choose, expression, levels, options, warmup } from './math.js';
+import { goals, members, regionOf, regions, roster, weight } from './islands.js';
 export function newPlayer() {
     return {
-        version: 2, revision: 0, nextId: 1, days: [], stage: 0, power: 0, repeats: 0, paused: [],
+        version: 3, revision: 0, nextId: 1, days: [], stage: 0, power: 0, repeats: 0, paused: [],
         settings: { limit: levels.length - 1, fixed: -1, sound: false, volume: 50, motion: 'system' },
         streak: levels.map(() => 0), visits: levels.map(() => 0),
         reviews: [], reports: [], queue: [], cards: [], ally: -1, hero: -1, used: 0, gear: 0
@@ -12,7 +13,7 @@ export function localDay(date = new Date()) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 export const clears = (p) => p.visits.reduce((a, b) => a + b, 0);
-export const nextSlot = (p) => ((p.reports[0]?.slot ?? -1) + 1) % 18;
+export const nextSlot = (p) => ((p.reports[0]?.slot ?? -1) + 1) % goals.length;
 export const level = (unit) => Math.min(2, Math.floor(unit.used / 3));
 export const stars = (unit) => Math.max(0, unit.used - 6);
 export const cores = (unit) => unit.power - unit.used;
@@ -204,20 +205,48 @@ export function advance(p, random = Math.random) {
     m.current = exercise(m.tasks[m.results.length], random);
 }
 export const duplicateCores = 2;
-export const guarantee = (p) => p.cards.length < 18 && p.repeats >= 2;
-export function draw(p, random = Math.random) {
+export const guarantee = (p) => p.cards.length < roster.length && p.repeats >= 2;
+export const remaining = (p, region) => members(region).filter(id => !getCard(p, id));
+const validRegion = (region) => Number.isInteger(region) && region >= 0 && region < regions.length;
+export function nextRegion(p, preferred = p.habitat ?? -1) {
+    // Keep the chosen habitat for reunions, unless the next ticket promises a new friend.
+    if (validRegion(preferred) && (!guarantee(p) || remaining(p, preferred).length))
+        return preferred;
+    const last = regionOf(p.cards.at(-1)?.id ?? 0);
+    if (remaining(p, last).length || p.cards.length === roster.length)
+        return last;
+    return regions.findIndex((_, i) => remaining(p, i).length > 0);
+}
+export function chooseRegion(p, region) {
+    if (!validRegion(region) || nextRegion(p, region) !== region)
+        return false;
+    p.habitat = region;
+    return true;
+}
+export function drawPool(p, region) {
+    if (!validRegion(region))
+        return [];
+    return guarantee(p) ? remaining(p, region) : members(region);
+}
+export function draw(p, random = Math.random, region = nextRegion(p)) {
     if (!p.queue.length)
         return;
-    const full = p.cards.length === 18;
-    const offset = full ? 0 : Math.floor(p.cards.length / 6) * 6;
-    const pool = Array.from({ length: full ? 18 : 6 }, (_, i) => i + offset);
-    // After two reunions the next rescue is new, while the collection is incomplete.
-    const id = pick(guarantee(p) ? pool.filter(i => !getCard(p, i)) : pool, random);
+    const pool = drawPool(p, region);
+    if (!pool.length)
+        return; // Never spend a ticket on an invalid or ineligible region.
+    const total = pool.reduce((n, id) => n + weight(id), 0);
+    const spin = random();
+    if (!Number.isFinite(spin) || spin < 0 || spin >= 1)
+        return;
+    let boundary = 0;
+    const id = pool.find(i => spin < (boundary += weight(i)) / total);
     const ticket = p.queue.shift();
+    if (p.habitat !== undefined)
+        p.habitat = region;
     const friend = getCard(p, id);
     if (friend) {
         friend.power += duplicateCores;
-        p.repeats = full ? 0 : p.repeats + 1;
+        p.repeats = p.cards.length === roster.length ? 0 : p.repeats + 1;
         return friend;
     }
     p.repeats = 0;

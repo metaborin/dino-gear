@@ -1,5 +1,5 @@
 import { equation, levels } from './math.js';
-import { forms, goals, grades, roster, zones } from './islands.js';
+import { forms, goals, grades, members, rarities, rarity, regions, roster, zones } from './islands.js';
 import { clears, focus, isClear, nextReview, stats } from './session.js';
 import { suggestion } from './hints.js';
 import { button as b, image, pad, statusBar, svg } from './ui.js';
@@ -65,13 +65,14 @@ export function parents(p, cache, previewId, previewTier) {
      <h3>演出を試す</h3><p>この欄では動きの設定にかかわらず再生します。チケットや学習記録、装備は変わりません。</p>
      <div class="clips">
        ${forms.map((f, i) => b('preview-roar-' + i, image(f[4]) + svg('play') + f[0] + 'の咆哮')).join('')}
-       ${b('preview-pod-0', image('pod') + svg('play') + 'カプセル開封')}
        ${[1, 2].map(i => b('preview-equip-' + i, image(forms[i][4]) + svg('play') + forms[i][0] + 'に進化')).join('')}
      </div>
+     <h3>ガチャの開封演出</h3>
+     <div class="clips pods">${rarities.map((r, i) => b('preview-pod-' + i, image('pod' + (i ? '-' + r.key : '')) + svg('play') + r.name, 'rank' + i)).join('')}</div>
      <h3>仲間の動きと鳴き声・進化</h3>
      <p>まだ出会っていない仲間も、ここで試せます。${v.sound && v.volume ? '' : '声を聞くには「効果音と恐竜の声」をオンにして音量を上げてください。'}</p>
      <div class="settings preview-buddy"><label>仲間を選ぶ<select id="buddy">
-       ${roster.map(([name], i) => `<option value="${i}" ${i === previewId ? 'selected' : ''}>${pad(i + 1)}　${name}</option>`).join('')}
+       ${regions.map((zone, z) => `<optgroup label="${zone}">${members(z).map(i => `<option value="${i}" ${i === previewId ? 'selected' : ''}>${pad(i + 1)}　${roster[i][0]}（${rarities[rarity[i]].name}）</option>`).join('')}</optgroup>`).join('')}
      </select></label>
      <label>装備を選ぶ<select id="suit">${grades.map((grade, i) => `<option value="${i}" ${i === previewTier ? 'selected' : ''}>${grade}${i ? '装備' : '姿'}</option>`).join('')}</select></label>
      <div class="preview-buttons">
@@ -86,16 +87,17 @@ export function parents(p, cache, previewId, previewTier) {
      <h2>ごほうびと保存</h2>
      <p>通常モードでも単元別でも、５問を終えるたびにガチャ券１枚とレックスのコア１個が手に入ります。同じ日に何回でも受け取れます。ヒントや見本を使っても同じです。図鑑の１問復習は対象外です。課金や広告はありません。</p>
      <p>５問目の時点で主役とサポートの仲間も専用コアを各１個受け取ります。同じ仲間が兼任するときは１個です。サポートで参加した回数が３回で銀、６回で金のカード枠になります。これまでの参加日数はそのまま回数に引き継ぎます。</p>
-     <p>ガチャは今の島の６体から同じ確率で選びます。すでにいる仲間なら、その仲間のコアが２個増え、最初の出会いの式や装備は残ります。重複が２回続いたら次は未入手の仲間から選びます。６体そろうと次の島へ進み、全員そろった後は毎回18体から選びます。</p>
+     <p>ガチャでは６つの地域から好きな場所を選べます。仲間は各６体、合計36体です。通常はノーマル56％（２体が各28％）、レア30％（２体が各15％）、スーパーレア10％（１体）、レジェンド４％（１体）です。レア度によって開封時の映像と音が変わります。育成に必要なコア数は同じです。</p>
+     <p>同じ仲間が出ると、その仲間のコアが２個増えます。最初の出会いの式や装備も残ります。重複が続けて２回出た次は、まだそろっていない地域を選び、未入手の仲間だけに絞って同じ比率で抽選します。残り１体なら必ず出ます。全員がそろうと、選んだ地域の誰かに毎回コアが２個入ります。</p>
      <p>「そだてる」でコアを入れると、累計３個と６個で進化します。レックスはジェット、ソーラーに、仲間はシルバー、ゴールドになります。開放済みの姿にはいつでも着替えられます。７個目からは１個につきスターが１つ増え、１個で青、３個で金、６個で虹色に輝きます。</p>
      <p>図鑑のカードにある出会いの式を１回目に自力で正解すると、チェックが付きます。</p>
      <p>ホームの「しゅやくを えらぶ」や、手に入れた仲間のカードで主役を交代できます。主役はホームとクリアの演出に登場します。「いっしょに いく」で選ぶサポート役や、レックスの装備は別々に保存されます。</p>
      <p>１ブラウザーに１人分を保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>
      <p id="offline">${cache}</p>
      <div class="offline-extras">
-       <h3>進化の動画を端末に保存</h3>
-       <p>進化後の大きな動画は、育成や再生に合わせて保存します。すべての演出を通信なしで楽しむには、ここでまとめて保存できます。追加は最大約81 MBです。未保存の動画はオフライン時に静止画で表示します。</p>
-       ${b('saveSuits', '進化の動画をまとめて保存', 'secondary')}
+       <h3>仲間の動画を端末に保存</h3>
+       <p>仲間の大きな動画は、入手や育成、再生に合わせて保存します。すべての演出を通信なしで楽しむには、ここでまとめて保存できます。追加は最大約227 MBです。未保存の動画はオフライン時に静止画で表示します。</p>
+       ${b('saveSuits', '仲間の動画をまとめて保存', 'secondary')}
        <p role="status" id="suit-status"></p>
      </div>
      ${b('confirm', 'このブラウザーの記録を消す', 'delete')}

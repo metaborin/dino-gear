@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {drawId} from './draw-helper.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {answer} from '../docs/js/math.js';
 import {actor,roster,suits} from '../docs/js/islands.js';
 import {
-  advance,charge,cores,draw,equipped,getCard,level,newPlayer,setHero,
+  advance,charge,cores,equipped,getCard,level,newPlayer,setHero,
   start,submit,trainee,typeNumber,wear
 } from '../docs/js/session.js';
 import {parse,Notebook} from '../docs/js/storage.js';
 import {detail,gallery,growth,heroes,home,rest,team,results} from '../docs/js/base.js';
 
-const day=i=>'2026-12-'+String(i).padStart(2,'0');
+const day=i=>'2026-12-'+String(1+(i-1)%31).padStart(2,'0');
 function finish(p,d,model=false){
   const m=start(p,day(d),()=>.26);
   for(let i=0;i<5;i++){
@@ -24,7 +25,7 @@ function finish(p,d,model=false){
 }
 function make(n=2) {
   const p=newPlayer();
-  for(let i=1;i<=n;i++){finish(p,i);draw(p,()=>((i-1)%6+.5)/6);}
+  for(let i=1;i<=n;i++){finish(p,i);drawId(p,i-1);}
   return p;
 }
 const copy=p=>parse(JSON.stringify(p));
@@ -85,7 +86,7 @@ test('a pre-evolution save credits old support trips without taking any tickets,
   assert.deepEqual(copy(p),p);
   assert.deepEqual(p.ally,0);
   assert.equal(cores(p),2);
-  assert.equal(p.version,2);
+  assert.equal(p.version,3);
 });
 
 test('spending saves before the film, survives reopening the app, and cannot be duplicated in a second tab',()=>{
@@ -113,8 +114,8 @@ test('spending saves before the film, survives reopening the app, and cannot be 
   assert.equal(equipped(new Notebook(store).state,0),2);
 });
 
-test('36 separately named suits can be worn and removed on all surfaces without losing a single unlocked form',()=>{
-  const p=make(18);
+test('72 separately named suits can be worn and removed on all surfaces without losing a single unlocked form',()=>{
+  const p=make(36);
   assert.equal(suits.length,roster.length);
   const names=new Set();
   charge(p);
@@ -153,10 +154,10 @@ test('36 separately named suits can be worn and removed on all surfaces without 
       assert.deepEqual(copy(p),p);
     }
   }
-  assert.equal(names.size,36);
+  assert.equal(names.size,72);
   assert.ok(wear(p,0,1));
   assert.ok(wear(p,1,0));
-  assert.deepEqual(p.cards.map(c=>c.gear),[1,0,...Array(16).fill(2)]);
+  assert.deepEqual(p.cards.map(c=>c.gear),[1,0,...Array(34).fill(2)]);
   assert.equal(p.gear,2);
 });
 test('unearned cards and invalid tiers never change the notebook, malformed fields do not break old saves',()=>{
@@ -192,5 +193,5 @@ test('every new outfit has distinct artwork and decodable H.264 tracks at the in
       assert.equal(data.readUInt16BE(codec+30),ext.includes('card')?230:506);
     }
   }
-  assert.equal(digests.size,180);
+  assert.equal(digests.size,360);
 });

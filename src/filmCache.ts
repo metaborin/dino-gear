@@ -15,7 +15,7 @@ export function primeSuit(p:Player,id:number) {
   const card=getCard(p,id);
   const sw=workers?.controller;
   if (!sw || !card) return;
-  for (const tier of [1,2]) {
+  for (const tier of [0,1,2]) {
     const name=actor(0,id,tier).file;
     if (card.power<tier*3-1 || primed.has(name)) continue;
     try {sw.postMessage({kind:'prime-suit',stem:name});primed.add(name);}
@@ -28,7 +28,7 @@ export function cacheButton() {
   const element=document.querySelector<HTMLButtonElement>('[data-go="saveSuits"]');
   if (!element) return;
   element.disabled=working;
-  element.textContent=working?'保存中…':'進化の動画をまとめて保存';
+  element.textContent=working?'保存中…':'仲間の動画をまとめて保存';
   document.getElementById('suit-status')!.textContent=state;
 }
 workers?.addEventListener('message',event=>{
@@ -37,7 +37,7 @@ workers?.addEventListener('message',event=>{
   const done=data.total===data.count,failed=data.count<0;
   working=!done&&!failed;
   state=failed?'未保存の動画があります。通信と空き容量を確認して再度お試しください。':
-    done?'全36形態の動画を保存しました。':'進化後の動画を保存中　'+data.count+' / '+data.total+' 本';
+    done?'全36体の動画を進化後の姿まで保存しました。':'仲間の動画を保存中　'+data.count+' / '+data.total+' 本';
   cacheButton();
 });
 export function saveSuits() {

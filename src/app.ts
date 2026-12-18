@@ -1,8 +1,8 @@
-import {actor,roster} from './islands.js';
+import {actor,rarities,rarity,regionOf,regions,roster} from './islands.js';
 import {reading} from './math.js';
 import {
-  advance, charge, cores, draw, exercise, getCard, hint, isClear, level,
-  equipped, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear, type Exercise
+  advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level,
+  equipped, nextRegion, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
 import {Notebook,key} from './storage.js';
@@ -24,7 +24,7 @@ let p=book.state;
 let screen: Screen='home', selected=0, region=0, gear=0;
 let fromBook=false,previewId=Math.max(0,p.hero),previewTier=0,trainingId=-1;
 let trial: Exercise | undefined;
-let reunion=false;
+let reunion=false,crewFilter=-1;
 let spoken=false;
 let modelStep:number|null=null;
 let modelTimer=0, toastTimer=0, lockUntil=0;
@@ -79,9 +79,9 @@ function render(focusAction='',placed=false) {
     case 'result': view=results(p,p.reports[0],moving);break;
     case 'rest': view=rest(p,moving);break;
     case 'growth': view=growth(p,gear,moving,placed,trainingId);break;
-    case 'team': view=team(p,trainingId);break;
-    case 'hangar': view=hangar(p);break;
-    case 'heroes': view=heroes(p,fromBook);break;
+    case 'team': view=team(p,trainingId,crewFilter);break;
+    case 'hangar': view=hangar(p,region);break;
+    case 'heroes': view=heroes(p,fromBook,crewFilter);break;
     case 'book': view=gallery(p,region,moving);break;
     case 'card': case 'new': view=detail(p,selected,screen==='new',moving,screen==='new'&&reunion);break;
     case 'parent': view=parents(p,cache,previewId,previewTier);break;
@@ -115,6 +115,7 @@ function render(focusAction='',placed=false) {
   startLoops();
   if (screen==='parent') cacheButton();
   if (screen==='growth'&&moving) primeSuit(p,trainingId);
+  if ((screen==='card'||screen==='new')&&moving) primeSuit(p,selected);
   if (screen==='result'||screen==='home') primeTeam();
   if (focusAction) {
     const el=stage.querySelector<HTMLElement>(`[data-go="${focusAction}"]:enabled`);
@@ -254,7 +255,16 @@ function handle(action:string,keyboard=false) {
       });
       break;
     }
-    case 'heroes': fromBook=screen==='book';go('heroes');break;
+    case 'filter': {
+      if(screen!=='heroes'&&screen!=='team')return;
+      const filter=arg==='all'?-1:Number(arg);
+      if(filter!==-1&&!rarities[filter])return;
+      crewFilter=filter;
+      render(keyboard?action:'');
+      live.textContent=(filter<0?'ぜんぶ':rarities[filter].name)+'　'+stage.querySelectorAll('.crew-list button').length+'たい';
+      break;
+    }
+    case 'heroes': crewFilter=-1;fromBook=screen==='book';go('heroes');break;
     case 'hero': {
       const id=arg==='rex'?-1:Number(arg);
       if (!setHero(p,id)||!save()) return;
@@ -274,7 +284,7 @@ function handle(action:string,keyboard=false) {
       if (isClear(m)) { solve('next',keyboard); return; }
       fx('start',p.settings);go('lesson');break;
     }
-    case 'team': go('team');break;
+    case 'team': crewFilter=-1;go('team');break;
     case 'growthBack': go('growth');break;
     case 'growth': {
       const id=arg===undefined?p.hero:arg==='rex'?-1:Number(arg);
@@ -307,26 +317,41 @@ function handle(action:string,keyboard=false) {
       fx('charge',p.settings);
       go(p.hero===trainingId?'home':'growth');
       break;
-    case 'hangar': go('hangar');break;
+    case 'hangar':
+      region=nextRegion(p,screen==='growth'&&trainingId>=0?regionOf(trainingId):
+        ['card','new','book'].includes(screen)?region:p.habitat);
+      if (region!==p.habitat && (screen==='book'||screen==='card'||screen==='growth')) {
+        if(!chooseRegion(p,region)||!save())return;
+      }
+      go('hangar');break;
+    case 'area':
+      if (screen!=='hangar'||!chooseRegion(p,Number(arg))||!save())return;
+      region=Number(arg);
+      fx('lift',p.settings);render(keyboard?action:'');
+      live.textContent=regions[region]+'の ガチャ';moveLock(115);break;
     case 'draw': {
       const count=p.cards.length;
-      const found=draw(p);
+      if (screen!=='hangar'&&screen!=='new') return;
+      const found=draw(p,Math.random,region);
       if (!found||!save()) return;
       reunion=p.cards.length===count;
-      selected=found.id; region=Math.floor(selected/6);
+      selected=found.id;region=regionOf(selected);
+      const rank=rarity[selected];
       showFilm('pod',0,p.settings,()=>{
-        fx(reunion?'star':'arrive',p.settings);go('new');moveLock(330);
-      });break;
+        fx(rank?'rare':reunion?'star':'arrive',p.settings,0,rank);
+        go('new');moveLock(330);
+        live.textContent=rarities[rank].name+'！ '+roster[selected][0]+(reunion?' コア ２こ！':' なかまに なった！');
+      },false,rank);break;
     }
     case 'pair':
       if (!getCard(p,selected)) return;
       p.ally=selected;
       if (save()) {fx('start',p.settings);go('home');}break;
-    case 'book': region=Math.min(2,Math.floor(Math.max(0,p.cards.length-1)/6));go('book');break;
+    case 'book': region=regionOf(p.cards.at(-1)?.id??0);go('book');break;
     case 'gallery': go('book');break;
-    case 'zone': region=Number(arg);render(keyboard?action:'');break;
+    case 'zone': if (!regions[Number(arg)])return;region=Number(arg);render(keyboard?action:'');break;
     case 'card':
-      selected=Number(arg); region=Math.floor(selected/6);
+      selected=Number(arg); region=regionOf(selected);
       fx('lift',p.settings);go('card');break;
     case 'practice': {
       const card=getCard(p,selected);
@@ -341,7 +366,15 @@ function handle(action:string,keyboard=false) {
       break;
     case 'preview':
       // Previews never spend a ticket or change the current gear.
-      showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true); break;
+      if (screen!=='parent')return;
+      if (arg==='pod') {
+        const rank=Number(item);
+        if (rarities[rank]) showFilm('pod',0,p.settings,()=>{
+          if(rank)fx('rare',p.settings,0,rank);
+          moveLock(0);
+        },true,rank);
+      } else showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true);
+      break;
     case 'reset':
       if (screen!=='confirm') return;
       book.reset();
@@ -360,7 +393,7 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['unit','repeat','start','next','charge','draw','pair','hero','wear','model','submit','reset','pick'];
+  const guarded=['unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
     void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);

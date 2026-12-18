@@ -1,4 +1,4 @@
-import { actor, forms, grades, roster } from './islands.js';
+import { actor, forms, grades, rarities, rarity, regionSize, roster } from './islands.js';
 import { cores, level, stars, trainee } from './session.js';
 import { button as b, claw, face, glow, image, meter, reel, sparkles, starBadge, statusBar, svg } from './ui.js';
 const target = (id) => 'growth-' + (id < 0 ? 'rex' : id);
@@ -11,8 +11,23 @@ export function progress(p, id) {
         return unit.used + cores(unit) >= (level(unit) + 1) * 3 ? 'しんか できる！' : 'コアを いれよう';
     return 'あと ' + ((level(unit) + 1) * 3 - unit.used) + 'こで しんか';
 }
-export function team(p, selected) {
-    const ids = [-1, ...p.cards.map(c => c.id).sort((a, b) => a - b)];
+// Keep the small starter roster simple. Once the list grows, both pickers
+// can narrow it using the same rarity labels as the field guide.
+export function crew(p, filter) {
+    const owned = p.cards.map(c => c.id).sort((a, b) => a - b);
+    const all = [-1, ...owned];
+    if (owned.length <= regionSize)
+        return { ids: all, filters: '' };
+    const groups = rarities.map((_, i) => owned.filter(id => rarity[id] === i));
+    const active = groups[filter]?.length ? filter : -1;
+    const tab = (i, label, n) => b('filter-' + (i < 0 ? 'all' : i), `<span>${label}</span><small>${n}</small>`, i < 0 ? 'rank0' : 'rank' + i, `aria-pressed="${i === active}" ${n ? '' : 'disabled'}`);
+    const filters = `<nav class="tier-tabs" aria-label="レアどで えらぶ">
+    ${tab(-1, 'ぜんぶ', all.length)}${rarities.map((r, i) => tab(i, r.name, groups[i].length)).join('')}
+  </nav>`;
+    return { ids: active < 0 ? all : groups[active], filters };
+}
+export function team(p, selected, filter = -1) {
+    const { ids, filters } = crew(p, filter);
     const grid = ids.map(id => {
         const unit = trainee(p, id);
         const pending = cores(unit), rank = level(unit);
@@ -25,7 +40,7 @@ export function team(p, selected) {
    <section class="roster training-list">
     <h2>だれを そだてる？</h2>
     <p>５もんごとに コア １こずつ！　６この あとは スターに なるよ。</p>
-    <div class="crew-list">${grid}</div>
+    ${filters}<div class="crew-list">${grid}</div>
    </section>`;
 }
 // All three poses can be inspected. Spending cores and wearing a suit are

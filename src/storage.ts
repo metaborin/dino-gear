@@ -1,5 +1,6 @@
 import {answer, expression, levels, validProblem, type Result} from './math.js';
 import {clears, isClear, newPlayer, level, route, type Exercise, type Mission, type Player} from './session.js';
+import {goals,regionOf,regions,roster} from './islands.js';
 import {guide} from './hints.js';
 
 export const key='dino-gear.rescue.v1';
@@ -18,7 +19,7 @@ function validExercise(x:Exercise) {
 }
 
 function validRun(m:Mission) {
-  if (!int(m.id)||!validStep(m.step)||!int(m.slot,17)||!validExercise(m.current)||
+  if (!int(m.id)||!validStep(m.step)||!int(m.slot,goals.length-1)||!validExercise(m.current)||
       !int(m.results.length,5)||!m.results.every(result)||!int(m.tasks.length,5,4)||
       !m.tasks.every(validProblem)||!bool(m.gentle)||!bool(m.intro)||
       (m.manual!==undefined&&!bool(m.manual))) return false;
@@ -32,8 +33,10 @@ export function parse(raw: string): Player | undefined {
   try {
     const data=JSON.parse(raw);
     const legacy=data.version===1;
+    const ordered=legacy||data.version===2;
+    const maxId=ordered?17:roster.length-1;
     const p:Player=data;
-    if ((!legacy&&p.version!==2) || !int(p.revision) || !int(p.nextId) || !validStep(p.stage)) return;
+    if ((!ordered&&p.version!==3) || !int(p.revision) || !int(p.nextId) || !validStep(p.stage)) return;
     const v=p.settings;
     if (!validStep(v.limit) || !int(v.fixed,v.limit,-1) || !bool(v.sound) || !int(v.volume,100)
       || !['system','full','less'].includes(v.motion)) return;
@@ -43,15 +46,14 @@ export function parse(raw: string): Player | undefined {
     // Migrate the earned amounts exactly once. Old extra sets stay in the history.
     if (legacy) {
       if (p.cards.length+p.queue.length!==Math.min(p.days.length,18)) return;
-      p.version=2;
       p.power=Math.min(6,p.days.length);
       p.repeats=0;
       p.paused=[];
     }
     if (!int(p.power)||!int(p.used,p.power)||!int(p.gear,level(p))||!int(p.repeats,2)) return;
-    if (!Array.isArray(p.queue)||!Array.isArray(p.cards)||p.cards.length>18||
+    if (!Array.isArray(p.queue)||!Array.isArray(p.cards)||p.cards.length>maxId+1||
         p.cards.length+p.queue.length>clears(p)) return;
-    if (!p.cards.every((card,i)=>int(card.id,17) && Math.floor(i/6)===Math.floor(card.id/6)
+    if (!p.cards.every((card,i)=>int(card.id,maxId) && (!ordered||regionOf(i)===regionOf(card.id))
       && int(card.trips) && bool(card.checked))) return;
     const ids=new Set(p.cards.map(c=>c.id));
     if (ids.size!==p.cards.length || (p.ally!==-1 && !ids.has(p.ally))) return;
@@ -67,8 +69,8 @@ export function parse(raw: string): Player | undefined {
     if (!ids.has(p.hero)) p.hero=-1;
     const dates=new Set(p.days);
     if (![...p.cards,...p.queue].every((c,i)=>dates.has(c.day)&&(!legacy||c.day===p.days[i])&&validProblem(c.problem))) return;
-    if (!p.reports.every(r=>day(r.day) && int(r.id) && validStep(r.step) && int(r.slot,17) &&
-      int(r.ally,17,-1) && r.results.length===5 && r.results.every(result))) return;
+    if (!p.reports.every(r=>day(r.day) && int(r.id) && validStep(r.step) && int(r.slot,goals.length-1) &&
+      int(r.ally,maxId,-1) && r.results.length===5 && r.results.every(result))) return;
     for (const r of p.reports) {
       if (r.trained && (!Array.isArray(r.trained) || r.trained.length>2 ||
           new Set(r.trained).size!==r.trained.length || !r.trained.every(id=>ids.has(id)))) delete r.trained;
@@ -80,6 +82,8 @@ export function parse(raw: string): Player | undefined {
     const runs=p.active?[...p.paused,p.active]:p.paused;
     if (new Set(runs.map(route)).size!==runs.length || new Set(runs.map(m=>m.id)).size!==runs.length) return;
     if (p.active&&isClear(p.active)&&p.reports[0]?.id!==p.active.id) return;
+    if(ordered||!int(p.habitat??-1,regions.length-1))delete p.habitat;
+    p.version=3;
     return p;
   } catch { return; }
 }

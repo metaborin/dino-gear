@@ -1,6 +1,6 @@
-import { actor, roster } from './islands.js';
+import { actor, rarities, rarity, regionOf, regions, roster } from './islands.js';
 import { reading } from './math.js';
-import { advance, charge, cores, draw, exercise, getCard, hint, isClear, level, equipped, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear } from './session.js';
+import { advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, equipped, nextRegion, reviewCard, setHero, start, startUnit, submit, trainee, typeNumber, wear } from './session.js';
 import { cacheButton, primeSuit, saveSuits, workers } from './filmCache.js';
 import { Notebook, key } from './storage.js';
 import { guide } from './hints.js';
@@ -19,7 +19,7 @@ let p = book.state;
 let screen = 'home', selected = 0, region = 0, gear = 0;
 let fromBook = false, previewId = Math.max(0, p.hero), previewTier = 0, trainingId = -1;
 let trial;
-let reunion = false;
+let reunion = false, crewFilter = -1;
 let spoken = false;
 let modelStep = null;
 let modelTimer = 0, toastTimer = 0, lockUntil = 0;
@@ -94,13 +94,13 @@ function render(focusAction = '', placed = false) {
             view = growth(p, gear, moving, placed, trainingId);
             break;
         case 'team':
-            view = team(p, trainingId);
+            view = team(p, trainingId, crewFilter);
             break;
         case 'hangar':
-            view = hangar(p);
+            view = hangar(p, region);
             break;
         case 'heroes':
-            view = heroes(p, fromBook);
+            view = heroes(p, fromBook, crewFilter);
             break;
         case 'book':
             view = gallery(p, region, moving);
@@ -146,6 +146,8 @@ function render(focusAction = '', placed = false) {
         cacheButton();
     if (screen === 'growth' && moving)
         primeSuit(p, trainingId);
+    if ((screen === 'card' || screen === 'new') && moving)
+        primeSuit(p, selected);
     if (screen === 'result' || screen === 'home')
         primeTeam();
     if (focusAction) {
@@ -363,7 +365,19 @@ function handle(action, keyboard = false) {
             });
             break;
         }
+        case 'filter': {
+            if (screen !== 'heroes' && screen !== 'team')
+                return;
+            const filter = arg === 'all' ? -1 : Number(arg);
+            if (filter !== -1 && !rarities[filter])
+                return;
+            crewFilter = filter;
+            render(keyboard ? action : '');
+            live.textContent = (filter < 0 ? 'ぜんぶ' : rarities[filter].name) + '　' + stage.querySelectorAll('.crew-list button').length + 'たい';
+            break;
+        }
         case 'heroes':
+            crewFilter = -1;
             fromBook = screen === 'book';
             go('heroes');
             break;
@@ -396,6 +410,7 @@ function handle(action, keyboard = false) {
             break;
         }
         case 'team':
+            crewFilter = -1;
             go('team');
             break;
         case 'growthBack':
@@ -443,21 +458,40 @@ function handle(action, keyboard = false) {
             go(p.hero === trainingId ? 'home' : 'growth');
             break;
         case 'hangar':
+            region = nextRegion(p, screen === 'growth' && trainingId >= 0 ? regionOf(trainingId) :
+                ['card', 'new', 'book'].includes(screen) ? region : p.habitat);
+            if (region !== p.habitat && (screen === 'book' || screen === 'card' || screen === 'growth')) {
+                if (!chooseRegion(p, region) || !save())
+                    return;
+            }
             go('hangar');
+            break;
+        case 'area':
+            if (screen !== 'hangar' || !chooseRegion(p, Number(arg)) || !save())
+                return;
+            region = Number(arg);
+            fx('lift', p.settings);
+            render(keyboard ? action : '');
+            live.textContent = regions[region] + 'の ガチャ';
+            moveLock(115);
             break;
         case 'draw': {
             const count = p.cards.length;
-            const found = draw(p);
+            if (screen !== 'hangar' && screen !== 'new')
+                return;
+            const found = draw(p, Math.random, region);
             if (!found || !save())
                 return;
             reunion = p.cards.length === count;
             selected = found.id;
-            region = Math.floor(selected / 6);
+            region = regionOf(selected);
+            const rank = rarity[selected];
             showFilm('pod', 0, p.settings, () => {
-                fx(reunion ? 'star' : 'arrive', p.settings);
+                fx(rank ? 'rare' : reunion ? 'star' : 'arrive', p.settings, 0, rank);
                 go('new');
                 moveLock(330);
-            });
+                live.textContent = rarities[rank].name + '！ ' + roster[selected][0] + (reunion ? ' コア ２こ！' : ' なかまに なった！');
+            }, false, rank);
             break;
         }
         case 'pair':
@@ -470,19 +504,21 @@ function handle(action, keyboard = false) {
             }
             break;
         case 'book':
-            region = Math.min(2, Math.floor(Math.max(0, p.cards.length - 1) / 6));
+            region = regionOf(p.cards.at(-1)?.id ?? 0);
             go('book');
             break;
         case 'gallery':
             go('book');
             break;
         case 'zone':
+            if (!regions[Number(arg)])
+                return;
             region = Number(arg);
             render(keyboard ? action : '');
             break;
         case 'card':
             selected = Number(arg);
-            region = Math.floor(selected / 6);
+            region = regionOf(selected);
             fx('lift', p.settings);
             go('card');
             break;
@@ -508,7 +544,19 @@ function handle(action, keyboard = false) {
             break;
         case 'preview':
             // Previews never spend a ticket or change the current gear.
-            showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
+            if (screen !== 'parent')
+                return;
+            if (arg === 'pod') {
+                const rank = Number(item);
+                if (rarities[rank])
+                    showFilm('pod', 0, p.settings, () => {
+                        if (rank)
+                            fx('rare', p.settings, 0, rank);
+                        moveLock(0);
+                    }, true, rank);
+            }
+            else
+                showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
             break;
         case 'reset':
             if (screen !== 'confirm')
@@ -533,7 +581,7 @@ function dispatch(action, keyboard = false, directKey = false) {
         return;
     unlock(p.settings);
     const id = serial;
-    const guarded = ['unit', 'repeat', 'start', 'next', 'charge', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
+    const guarded = ['unit', 'repeat', 'start', 'next', 'charge', 'area', 'hangar', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
     if (navigator.locks && guarded.includes(action.split('-')[0])) {
         void navigator.locks.request(key, () => { if (id === serial)
             handle(action, keyboard); });

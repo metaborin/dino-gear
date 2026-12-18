@@ -94,7 +94,7 @@ export function silence() {
   stopSpeech();
 }
 
-type Sound='tap'|'start'|'star'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
+type Sound='tap'|'rare'|'start'|'star'|'charge'|'success'|'fill'|'lift'|'arrive'|'equip'|'pod'|'roar'|'buddy';
 export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
   if (!settings.sound || !ctx || !master || !settings.volume) return;
   master.gain.value=settings.volume/100;
@@ -109,6 +109,15 @@ export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
     case 'charge': note(178,840,.42,.18,0,'triangle'); note(654,987,.32,.17,.14); break;
     case 'success':
       [523,659,784,1046].slice(0,3+(param===5?1:0)).forEach((h,i)=>note(h,h,.39,.16,.073*i)); break;
+    case 'rare': {
+      // The short resolving chord is also audible after skipping the opening.
+      const chord=tier===3?[392,494,587,784,988,1175,1568]:
+        tier===2?[330,415,494,659,988,1319]:[440,554,659,880];
+      chord.forEach((hz,i)=>note(hz,hz,.82,.122,i*.075));
+      note(chord[0]/2,chord[0]/2,1.14,.21,.11,'triangle');
+      if (tier===3) note(196,784,.89,.12,.36,'triangle');
+      break;
+    }
     case 'arrive':
       [392,523,659,784,1046,1318].forEach((h,i)=>note(h,h,.65,.12,.067*i));
       note(132,131,.92,.26,.28,'triangle'); break;
@@ -125,12 +134,22 @@ export function fx(kind:Sound, settings:Settings, param=0, tier=0) {
         note(1750,1540,.21,.058,time);
       }
       note(320,1750,1.47,.61,1.14,'noise'); note(126,550,1.08,.18,1.18,'triangle'); break;
-    case 'pod':
-      note(152,1743,1.3,.19,0,'triangle');
-      for(let i=0;i<14;i++) note(620+i*39,334,.1,.11,Math.pow(i/14,.69)*1.1,'noise');
-      note(1321,115,.7,.58,1.22,'noise'); note(400,75,.4,.34,1.23);
-      for (let i=0;i<7;i++) note(523*Math.pow(2,i/4),528*Math.pow(2,i/4),.65,.089,1.24+i*.055);
+    case 'pod': {
+      const duration=[2,2.25,2.5,3][tier];
+      const open=duration*.61;
+      note(152,1743,open,.19,0,'triangle');
+      for(let i=0;i<14;i++) note(620+i*39,334,.1,.11,Math.pow(i/14,.69)*open*.91,'noise');
+      if(tier) {
+        const notes=tier===3?[294,370,440,587,740,880,1175,1480]:
+          tier===2?[330,392,494,659,784,988]:[440,554,659,880];
+        notes.forEach((hz,i)=>note(hz,hz,.66,.124,(i+.55)*open/notes.length));
+        if(tier>=2)note(98,196,open+.25,.2,0,'triangle');
+        if(tier===3)note(147,294,open+.29,.14,.26,'triangle');
+      }
+      note(1321,115,.7,.52,open,'noise'); note(400,75,.4,.31,open);
+      for(let i=0;i<7;i++)note(523*Math.pow(2,i/4),528*Math.pow(2,i/4),.65,.089,open+.02+i*.055);
       break;
+    }
   }
 }
 export function stopSpeech() {

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {drawId} from './draw-helper.mjs';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {answer} from '../docs/js/math.js';
 import {roster,actor,calls} from '../docs/js/islands.js';
-import {advance,charge,draw,getCard,newPlayer,setHero,start,submit,typeNumber} from '../docs/js/session.js';
+import {advance,charge,getCard,newPlayer,setHero,start,submit,typeNumber} from '../docs/js/session.js';
 import {key,Notebook,parse} from '../docs/js/storage.js';
 import {detail,gallery,growth,heroes,home,rest,results} from '../docs/js/base.js';
 
 function complete(p,day) {
-  const date='2026-09-'+String(day).padStart(2,'0');
+  const date='2026-09-'+String(1+(day-1)%30).padStart(2,'0');
   const m=start(p,date,()=>.73);
   for (let i=0;i<5;i++) {
     for (const d of String(answer(m.current.problem))) typeNumber(m.current,d);
@@ -21,7 +22,7 @@ function unlocked(n) {
   const p=newPlayer();
   for(let i=1;i<=n;i++) {
     complete(p,i);
-    draw(p,()=>((i-1)%6+.5)/6);
+    drawId(p,i-1);
   }
   return p;
 }
@@ -80,14 +81,14 @@ test('only owned cards can lead, with no changes to the selected support or the 
   assert.doesNotMatch(gallery(p,1,true),/<video/);
 });
 
-test('all 18 stars are available on reveal and in the book, and every screen respects reduced motion',()=>{
-  const p=unlocked(18);
+test('all 36 stars are available on reveal and in the book, and every screen respects reduced motion',()=>{
+  const p=unlocked(36);
   charge(p);
   assert.equal(p.gear,2);
-  assert.equal(calls.length,18);
-  assert.equal(roster.length,18);
-  assert.equal((heroes(p,false).match(/data-go="hero-/g)||[]).length,19);
-  for(let id=0;id<18;id++) {
+  assert.equal(calls.length,36);
+  assert.equal(roster.length,36);
+  assert.equal((heroes(p,false).match(/data-go="hero-/g)||[]).length,37);
+  for(let id=0;id<36;id++) {
     const film='buddy'+id;
     const {name,cry,file}=actor(p.gear,id);
     assert.equal(name,roster[id][0]);
@@ -118,7 +119,7 @@ test('all 18 stars are available on reveal and in the book, and every screen res
     assert.match(heroes(copy,false),/data-go="hero-rex"/);
   }
   p.ally=p.hero;
-  assert.match(gallery(p,2,true),/いっしょ ホームの しゅやく/);
+  assert.match(gallery(p,5,true),/いっしょ ホームの しゅやく/);
   assert.doesNotMatch(home(p,false),/<video/);
   assert.ok(setHero(p,-1));
   assert.match(home(p,true),/solar-idle\.mp4/);
@@ -133,7 +134,7 @@ test('unique posters, voices, full loops, card loops and roars are packaged for 
     hashes.add(digest);
     return data;
   }
-  for(let id=0;id<18;id++) {
+  for(let id=0;id<36;id++) {
     assert.equal(file(id,'.webp').toString('ascii',8,12),'WEBP');
     const mp3=file(id,'.mp3');
     assert.ok(mp3.length>26000 && mp3.length<45000);
@@ -148,5 +149,5 @@ test('unique posters, voices, full loops, card loops and roars are packaged for 
       assert.deepEqual([data.readUInt16BE(codec+28),data.readUInt16BE(codec+30)],[w,h]);
     }
   }
-  assert.equal(hashes.size,18*5);
+  assert.equal(hashes.size,36*5);
 });

@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {drawId} from './draw-helper.mjs';
 import assert from 'node:assert/strict';
 import {answer,expression,levels,pool} from '../docs/js/math.js';
 import {
@@ -172,25 +173,25 @@ test('two consecutive duplicate draws add two cores each, then guarantee a new t
   assert.match(gallery(p,0,false),/スター 1こ/);
   copy(p);
 });
-test('even an unlucky sequence reaches all three islands, then keeps awarding bonuses to any of 18 members',()=>{
+test('even an unlucky sequence reaches all six habitats, then keeps awarding bonuses to any of 36 members',()=>{
   let p=newPlayer();
-  for(let i=0;i<48;i++){
+  for(let i=0;i<96;i++){
     complete(p,7);
     draw(p,()=>0);
     assert.ok(p.repeats<=2);
     p=copy(p);
   }
-  assert.equal(p.cards.length,18);
-  assert.ok(hangar(p).includes('18たいの だれかに'));
+  assert.equal(p.cards.length,36);
+  assert.ok(hangar(p).includes('この６たいの だれかに'));
   assert.ok(!hangar(p).includes('きょうは おしまい'));
   for(const c of p.cards){
     complete(p,6);
     const power=c.power;
-    assert.equal(draw(p,()=>(c.id+.5)/18),c);
+    assert.equal(drawId(p,c.id),c);
     assert.equal(c.power,power+2);
     assert.ok(!guarantee(p));
   }
-  assert.equal(p.power,66);
+  assert.equal(p.power,132);
   assert.equal(p.queue.length,0);
   assert.equal(p.days.length,1);
   copy(p);
@@ -260,7 +261,7 @@ test('the published daily format migrates once, including old tickets, a complet
       input(m.current);submit(old,m.id,k,false,date);
       if(i!==20||k!==4)advance(old);
     }
-    if(i<=15)draw(old,()=>(((i-1)%6)+.5)/6);
+    if(i<=15)drawId(old,i-1);
     if(i===1)old.ally=0;
   }
   old.version=1;
@@ -278,7 +279,7 @@ test('the published daily format migrates once, including old tickets, a complet
   const store=()=>({getItem:()=>raw,setItem:(_,s)=>raw=s,removeItem:()=>{raw=null}});
   const book=new Notebook(store),p=book.state;
   assert.equal(book.status,'saved');
-  assert.equal(p.version,2);
+  assert.equal(p.version,3);
   assert.equal(p.power,6);
   assert.equal(p.cards[0].trips,19);
   for(const k of ['cards','queue','reports','days','active','hero','ally','gear','used','settings','stage'])
@@ -302,7 +303,7 @@ test('the published daily format migrates once, including old tickets, a complet
   assert.equal(p.cards[0].gear,2);
   assert.ok(book.save());
   assert.deepEqual(new Notebook(store).state,p);
-  assert.equal(JSON.parse(raw).version,2);
+  assert.equal(JSON.parse(raw).version,3);
 });
 test('invalid duplicate routes, altered topic problems and forged repeat counts do not replace a notebook',()=>{
   const p=newPlayer();
