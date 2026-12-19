@@ -36,3 +36,35 @@
   .profile-cta{grid-column:3;font-size:.82rem}
 }
 @media(prefers-reduced-motion:reduce){.profile-card,.profile-card:active{transition:none;transform:none}}
+
+/* A short, silent title cue. The selectors and their labels never move or wait. */
+.title-brand,.title-picker{position:relative;z-index:1}
+.title-tag{position:relative;overflow:hidden;box-shadow:inset 3px 0 0 #6ce1ff,0 0 16px #0b9bd025}
+.title-brand p::before{content:"";display:block;height:3px;width:min(10rem,43%);margin:.1rem 0 .6rem;background:linear-gradient(90deg,#ffcf5a 0 17%,transparent 17% 21%,#70dfff 21% 82%,transparent);transform-origin:left center}
+.profile-card::before{content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;background:linear-gradient(120deg,#e8faff22,transparent 56%);box-shadow:inset 0 0 0 1px var(--accent);opacity:0}
+.title-art::before{content:"";position:absolute;pointer-events:none;inset:0;background:linear-gradient(110deg,transparent 28%,#74e8ff13 47%,#e1f7ff36 50%,#ffc96c24 53%,transparent 72%);opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .title-art{animation:rex-arrival 2.25s cubic-bezier(.16,.74,.2,1) both;transform-origin:72% 35%}
+  .title-art::before{animation:rescue-light 1.4s .2s ease-out both}
+  .title-brand h1{animation:rescue-logo .76s cubic-bezier(.12,.72,.21,1) both;transform-origin:left center}
+  .title-brand p::before{animation:rescue-line .72s .16s cubic-bezier(.14,.72,.23,1) both}
+  .profile-card::before{animation:rescue-slot .66s .47s ease-out both}
+  .profile-2::before{animation-delay:.58s}
+  .profile-3::before{animation-delay:.69s}
+}
+@keyframes rex-arrival{
+  from{transform:scale(1.055) translateX(.7%)}
+  to{transform:none}
+}
+@keyframes rescue-light{
+  0%{transform:translateX(-52%);opacity:0}
+  24%{opacity:.85}
+  70%{opacity:.56}
+  100%{transform:translateX(45%);opacity:0}
+}
+@keyframes rescue-logo{
+  0%{transform:translateY(6px) scale(.975);opacity:.82}
+  100%{transform:none;opacity:1}
+}
+@keyframes rescue-line{from{transform:scaleX(.14)}to{transform:none}}
+@keyframes rescue-slot{0%,100%{opacity:0}32%{opacity:.58}}
