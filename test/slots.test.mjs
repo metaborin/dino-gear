@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {SaveSlots,key,slotKey,slots} from '../docs/js/storage.js';
+import {SaveSlots,key,parse,slotKey,slots} from '../docs/js/storage.js';
 import {newPlayer,startMix} from '../docs/js/session.js';
 import {titleScreen} from '../docs/js/title.js';
 
@@ -72,4 +72,19 @@ test('title represents three named slots and reports progress from the correct a
   const html=titleScreen(slots.map(slot=>shelf.summary(slot)));
   assert.equal((html.match(/data-go="slot-[123]"/g)||[]).length,3);
   assert.match(html,/ぼうけんデータ 2.*とちゅうの ５もん：0 \/ 5/s);
+});
+
+test('sound starts on for new adventures or missing settings, not for saved mutes',()=>{
+  const fresh=newPlayer();
+  assert.equal(fresh.settings.sound,true);
+  delete fresh.settings.sound;
+  assert.equal(parse(JSON.stringify(fresh)).settings.sound,true);
+  fresh.settings.sound=false;
+  fresh.settings.volume=0;
+  const {store}=memory([[key,JSON.stringify(fresh)]]);
+  const shelf=new SaveSlots(store);
+  assert.equal(shelf.open(1).state.settings.sound,false);
+  assert.equal(shelf.open(1).state.settings.volume,0);
+  assert.equal(shelf.open(2).state.settings.sound,true);
+  assert.equal(parse(JSON.stringify({...fresh,settings:{...fresh.settings,sound:'off'}})),undefined);
 });
