@@ -8,6 +8,9 @@ import { trendLimit } from './trends.js';
 import { realDay } from './period.js';
 import { validPlanLog, weekSize } from './planLog.js';
 export const key = 'dino-gear.rescue.v1';
+export const slots = [1, 2, 3];
+export const slotKey = (slot) => key + '.slot.' + slot;
+const emptySlot = 'dino-gear.empty-slot.v1'; // Tombstone: an explicitly reset first slot must not reimport legacy data.
 const int = (n, max = Number.MAX_SAFE_INTEGER, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const day = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s);
 const bool = (v) => typeof v === 'boolean';
@@ -238,13 +241,26 @@ export function parse(raw) {
 /** Store a complete snapshot, including unspent tickets and any in-progress exercise.
  * Invalid or inaccessible data stays untouched until an explicit reset. */
 export class Notebook {
-    constructor(getStore = () => window.localStorage) {
+    constructor(getStore = () => window.localStorage, recordKey = key, persistentEmpty = false) {
+        this.recordKey = recordKey;
+        this.persistentEmpty = persistentEmpty;
         this.state = newPlayer();
         this.status = 'saved';
         this.previous = null;
         try {
             this.store = getStore();
-            this.load(this.store.getItem(key));
+            let raw = this.store.getItem(this.recordKey);
+            if (this.recordKey === slotKey(1) && raw === null) {
+                const legacy = this.store.getItem(key);
+                if (legacy !== null) {
+                    // The slot is the migration marker. Persist the exact legacy bytes,
+                    // even if damaged, so reset cannot silently re-import them later.
+                    this.load(legacy);
+                    this.store.setItem(this.recordKey, legacy);
+                    raw = legacy;
+                }
+            }
+            this.load(raw);
         }
         catch {
             this.status = 'temporary';
@@ -252,7 +268,7 @@ export class Notebook {
     }
     load(raw) {
         this.previous = raw;
-        const saved = raw === null ? newPlayer() : parse(raw);
+        const saved = (raw === null || (this.persistentEmpty && raw === emptySlot)) ? newPlayer() : parse(raw);
         this.status = saved ? 'saved' : 'invalid';
         this.state = saved ?? newPlayer();
     }
@@ -260,7 +276,7 @@ export class Notebook {
         if (!this.store || this.status !== 'saved')
             return false;
         try {
-            const now = this.store.getItem(key);
+            const now = this.store.getItem(this.recordKey);
             if (now !== this.previous) {
                 this.load(now);
                 return true;
@@ -278,7 +294,7 @@ export class Notebook {
         if (this.store && this.status === 'saved') {
             try {
                 const data = JSON.stringify(this.state);
-                this.store.setItem(key, data);
+                this.store.setItem(this.recordKey, data);
                 this.previous = data;
             }
             catch {
@@ -291,12 +307,46 @@ export class Notebook {
         try {
             if (!this.store)
                 throw Error();
-            this.store.removeItem(key);
-            this.load(null);
+            if (this.persistentEmpty)
+                this.store.setItem(this.recordKey, emptySlot);
+            else
+                this.store.removeItem(this.recordKey);
+            this.load(this.persistentEmpty ? emptySlot : null);
         }
         catch {
             this.state = newPlayer();
             this.status = 'temporary';
+        }
+    }
+}
+export class SaveSlots {
+    constructor(getStore = () => window.localStorage) {
+        this.getStore = getStore;
+        this.temp = new Map();
+    }
+    open(slot) {
+        const previous = this.temp.get(slot);
+        if (previous?.status === 'temporary')
+            return previous;
+        const book = new Notebook(this.getStore, slotKey(slot), true);
+        this.temp.set(slot, book);
+        return book;
+    }
+    summary(slot) {
+        const temporary = this.temp.get(slot);
+        if (temporary?.status === 'temporary')
+            return { slot, state: 'temporary', player: temporary.state };
+        try {
+            const store = this.getStore();
+            const saved = store.getItem(slotKey(slot));
+            const raw = saved === null && slot === 1 ? store.getItem(key) : saved;
+            if (raw === null || raw === emptySlot)
+                return { slot, state: 'empty' };
+            const player = parse(raw);
+            return player ? { slot, state: 'active', player } : { slot, state: 'invalid' };
+        }
+        catch {
+            return { slot, state: 'temporary' };
         }
     }
 }

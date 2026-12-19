@@ -1,9 +1,10 @@
 import { actor, rarities, rarity, regionOf, regions, roster } from './islands.js';
 import { reading } from './math.js';
 import { localDay } from './calendar.js';
-import { advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear } from './session.js';
+import { advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, newPlayer, equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear } from './session.js';
 import { cacheButton, primeSuit, saveSuits, workers } from './filmCache.js';
-import { Notebook, key } from './storage.js';
+import { SaveSlots, slots, slotKey, key } from './storage.js';
+import { titleScreen } from './title.js';
 import { guide } from './hints.js';
 import { detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team } from './base.js';
 import { practiceView, lessonVoice } from './practice.js';
@@ -25,9 +26,10 @@ const stage = document.querySelector('#stage');
 const notice = document.querySelector('#storage');
 const toast = document.querySelector('#toast');
 const live = document.querySelector('#announce');
-const book = new Notebook();
-let p = book.state;
-let screen = 'home', selected = 0, region = 0, gear = 0;
+const shelf = new SaveSlots();
+let book = null, current = null;
+let p = newPlayer();
+let screen = 'title', selected = 0, region = 0, gear = 0;
 let fromBook = false, previewId = Math.max(0, p.hero), previewTier = 0, trainingId = -1;
 let trial;
 let reunion = false, crewFilter = -1;
@@ -61,10 +63,12 @@ function confirmTeam(title, announcement) {
     }, 2600);
 }
 function warning() {
-    notice.textContent = book.status === 'temporary' ? 'いまは きろくを ほぞんできません。' :
-        book.status === 'invalid' ? '記録を読み込めないため、元の記録を残して一時的に遊んでいます。' : '';
+    notice.textContent = book?.status === 'temporary' ? 'いまは きろくを ほぞんできません。' :
+        book?.status === 'invalid' ? '記録を読み込めないため、元の記録を残して一時的に遊んでいます。' : '';
 }
 function otherTab() {
+    if (!book)
+        return;
     p = book.state;
     interrupt();
     silence();
@@ -72,7 +76,7 @@ function otherTab() {
     showToast('べつの がめんの きろくを よみこんだよ。');
 }
 function save() {
-    if (!book.save()) {
+    if (!book?.save()) {
         otherTab();
         return false;
     }
@@ -80,7 +84,7 @@ function save() {
     return true;
 }
 function fresh() {
-    if (book.sync()) {
+    if (book?.sync()) {
         otherTab();
         return false;
     }
@@ -106,8 +110,11 @@ function render(focusAction = '', placed = false) {
     stage.dataset.view = screen;
     let view = '';
     switch (screen) {
+        case 'title':
+            view = titleScreen(slots.map(slot => shelf.summary(slot)));
+            break;
         case 'home':
-            view = home(p, moving);
+            view = home(p, moving, current);
             break;
         case 'units':
             view = units(p);
@@ -153,7 +160,7 @@ function render(focusAction = '', placed = false) {
             view = parents(p, cache, previewId, previewTier, planFilter);
             break;
         case 'confirm':
-            view = confirmReset();
+            view = confirmReset(current);
             break;
     }
     const location = (el) => {
@@ -457,6 +464,36 @@ function refreshPlan(control = '', action = '', jump = false) {
 function handle(action, keyboard = false) {
     if (playing() || !fresh())
         return;
+    if (screen === 'title') {
+        const slot = Number(action.match(/^slot-([123])$/)?.[1]);
+        if (!slots.includes(slot))
+            return;
+        current = slot;
+        book = shelf.open(slot);
+        p = book.state;
+        previewId = Math.max(0, p.hero);
+        previewTier = 0;
+        trainingId = -1;
+        fromBook = false;
+        reunion = false;
+        crewFilter = -1;
+        selected = region = gear = 0;
+        filters = defaultFilter();
+        planFilter = initialPlanFilter();
+        go('home');
+        return;
+    }
+    if (action === 'title' && screen === 'home') {
+        const previous = current;
+        silence();
+        book = null;
+        current = null;
+        p = newPlayer();
+        go('title');
+        if (keyboard)
+            stage.querySelector(`[data-go="slot-${previous}"]`)?.focus({ preventScroll: true });
+        return;
+    }
     if (screen === 'lesson')
         return solve(action, keyboard);
     const [cmd, arg, item] = action.split('-');
@@ -863,7 +900,7 @@ function handle(action, keyboard = false) {
                 showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
             break;
         case 'reset':
-            if (screen !== 'confirm')
+            if (screen !== 'confirm' || !book)
                 return;
             book.reset();
             p = book.state;
@@ -885,9 +922,9 @@ function dispatch(action, keyboard = false, directKey = false) {
         return;
     unlock(p.settings);
     const id = serial;
-    const guarded = ['today', 'parent', 'drill', 'mix', 'resume', 'unit', 'repeat', 'start', 'next', 'charge', 'area', 'hangar', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
+    const guarded = ['slot', 'today', 'parent', 'drill', 'mix', 'resume', 'unit', 'repeat', 'start', 'next', 'charge', 'area', 'hangar', 'draw', 'pair', 'hero', 'wear', 'model', 'submit', 'reset', 'pick'];
     if (navigator.locks && guarded.includes(action.split('-')[0])) {
-        void navigator.locks.request(key, () => { if (id === serial)
+        void navigator.locks.request(current ? slotKey(current) : key, () => { if (id === serial)
             handle(action, keyboard); });
     }
     else
@@ -924,7 +961,9 @@ document.addEventListener('keydown', e => {
             return;
         }
         const back = screen === 'lesson' ? (trial ? 'galleryBack' : 'pause') : (screen === 'confirm' || screen === 'records') ? 'parent' : screen === 'team' ? 'growthBack' : screen === 'card' || (screen === 'heroes' && fromBook) ? 'gallery' : 'home';
-        if (screen !== 'home')
+        if (screen === 'home')
+            dispatch('title', true);
+        else if (screen !== 'title')
             dispatch(back, true);
         return;
     }
@@ -1057,8 +1096,14 @@ function redrawInPlace(control, focusAction = '') {
         document.getElementById(control)?.focus({ preventScroll: true });
     window.scrollTo(0, y);
 }
-window.addEventListener('storage', e => { if (e.key === key || e.key === null)
-    fresh(); });
+window.addEventListener('storage', e => {
+    if (screen === 'title' && (e.key === null || e.key === key || slots.some(slot => e.key === slotKey(slot)))) {
+        const focused = document.activeElement?.dataset.go;
+        render(focused ?? '');
+    }
+    else if (current && (e.key === slotKey(current) || e.key === null))
+        fresh();
+});
 // A tablet can sit on home overnight. Update the displayed range when
 // the local date changes, without disturbing a problem already in progress.
 function refreshDate() {
@@ -1076,7 +1121,10 @@ function nextDay() {
     window.setTimeout(() => { refreshDate(); nextDay(); }, Math.max(100, date.getTime() - Date.now()));
 }
 nextDay();
-window.addEventListener('pageshow', () => { fresh(); refreshDate(); });
+window.addEventListener('pageshow', () => { if (screen === 'title')
+    render();
+else
+    fresh(); refreshDate(); });
 window.addEventListener('focus', refreshDate);
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -1098,7 +1146,7 @@ function offlineStatus(message) {
         el.textContent = cache;
 }
 function primeTeam() {
-    if (motion(p.settings)) {
+    if (current && motion(p.settings)) {
         primeSuit(p, p.hero);
         primeSuit(p, p.ally);
     }
