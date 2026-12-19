@@ -2,11 +2,12 @@ import {actor,rarities,rarity,regionOf,regions,roster} from './islands.js';
 import {reading} from './math.js';
 import {localDay} from './calendar.js';
 import {
-  advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level,
+  advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, newPlayer,
   equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
-import {Notebook,key} from './storage.js';
+import {SaveSlots,slots,slotKey,key,type Notebook,type Slot} from './storage.js';
+import {titleScreen} from './title.js';
 import {guide} from './hints.js';
 import {detail, gallery, growth, hangar, heroes, home, rest, results, soundSwitch, team} from './base.js';
 import {practiceView, lessonVoice, type Lesson} from './practice.js';
@@ -25,14 +26,15 @@ import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
 import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops, type Film} from './cinema.js';
 
-type Screen='help'|'units'|'records'|'review'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
+type Screen='title'|'help'|'units'|'records'|'review'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
 const stage=document.querySelector<HTMLElement>('#stage')!;
 const notice=document.querySelector<HTMLElement>('#storage')!;
 const toast=document.querySelector<HTMLElement>('#toast')!;
 const live=document.querySelector<HTMLElement>('#announce')!;
-const book=new Notebook();
-let p=book.state;
-let screen: Screen='home', selected=0, region=0, gear=0;
+const shelf=new SaveSlots();
+let book:Notebook|null=null, current:Slot|null=null;
+let p=newPlayer();
+let screen: Screen='title', selected=0, region=0, gear=0;
 let fromBook=false,previewId=Math.max(0,p.hero),previewTier=0,trainingId=-1;
 let trial: Exercise | undefined;
 let reunion=false,crewFilter=-1;
@@ -65,22 +67,23 @@ function confirmTeam(title:string,announcement:string) {
   },2600);
 }
 function warning() {
-  notice.textContent=book.status==='temporary'?'いまは きろくを ほぞんできません。':
-    book.status==='invalid'?'記録を読み込めないため、元の記録を残して一時的に遊んでいます。':'';
+  notice.textContent=book?.status==='temporary'?'いまは きろくを ほぞんできません。':
+    book?.status==='invalid'?'記録を読み込めないため、元の記録を残して一時的に遊んでいます。':'';
 }
 function otherTab() {
+  if(!book)return;
   p=book.state;
   interrupt(); silence();
   go('home');
   showToast('べつの がめんの きろくを よみこんだよ。');
 }
 function save() {
-  if (!book.save()) { otherTab(); return false; }
+  if (!book?.save()) { otherTab(); return false; }
   warning();
   return true;
 }
 function fresh() {
-  if (book.sync()) { otherTab(); return false; }
+  if (book?.sync()) { otherTab(); return false; }
   return true;
 }
 function lesson(): Lesson {
@@ -101,7 +104,8 @@ function render(focusAction='',placed=false) {
   stage.dataset.view=screen;
   let view='';
   switch (screen) {
-    case 'home': view=home(p,moving);break;
+    case 'title': view=titleScreen(slots.map(slot=>shelf.summary(slot)));break;
+    case 'home': view=home(p,moving,current!);break;
     case 'units': view=units(p);break;
     case 'records': view=records(p,filters);break;
     case 'review': view=reviewHub(p);break;
@@ -116,7 +120,7 @@ function render(focusAction='',placed=false) {
     case 'book': view=gallery(p,region,moving);break;
     case 'card': case 'new': view=detail(p,selected,screen==='new',moving,screen==='new'&&reunion);break;
     case 'parent': view=parents(p,cache,previewId,previewTier,planFilter);break;
-    case 'confirm': view=confirmReset();break;
+    case 'confirm': view=confirmReset(current!);break;
   }
   const location = (el:Element) => {
     const {left,top,width,height}=el.getBoundingClientRect();
@@ -338,6 +342,21 @@ function refreshPlan(control='',action='',jump=false){
 }
 function handle(action:string,keyboard=false) {
   if (playing()||!fresh()) return;
+  if(screen==='title'){
+    const slot=Number(action.match(/^slot-([123])$/)?.[1]) as Slot;
+    if(!slots.includes(slot))return;
+    current=slot;book=shelf.open(slot);p=book.state;
+    previewId=Math.max(0,p.hero);previewTier=0;trainingId=-1;
+    fromBook=false;reunion=false;crewFilter=-1;selected=region=gear=0;
+    filters=defaultFilter();planFilter=initialPlanFilter();
+    go('home');return;
+  }
+  if(action==='title'&&screen==='home'){
+    const previous=current;
+    silence();book=null;current=null;p=newPlayer();go('title');
+    if(keyboard)stage.querySelector<HTMLElement>(`[data-go="slot-${previous}"]`)?.focus({preventScroll:true});
+    return;
+  }
   if (screen==='lesson') return solve(action,keyboard);
   const [cmd,arg,item]=action.split('-');
   switch (cmd) {
@@ -613,7 +632,7 @@ function handle(action:string,keyboard=false) {
       } else showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true);
       break;
     case 'reset':
-      if (screen!=='confirm') return;
+      if (screen!=='confirm'||!book) return;
       book.reset();
       p=book.state;previewId=previewTier=0;trainingId=-1;silence();go('home');
       showToast(book.status==='saved'?'記録を消しました。':'この画面の記録だけを消しました。');
@@ -630,9 +649,9 @@ function dispatch(action:string,keyboard=false,directKey=false) {
   if (playing()||(!typing && performance.now()<lockUntil)) return;
   unlock(p.settings);
   const id=serial;
-  const guarded=['today','parent','drill','mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
+  const guarded=['slot','today','parent','drill','mix','resume','unit','repeat','start','next','charge','area','hangar','draw','pair','hero','wear','model','submit','reset','pick'];
   if (navigator.locks && guarded.includes(action.split('-')[0])) {
-    void navigator.locks.request(key,()=>{if (id===serial) handle(action,keyboard);});
+    void navigator.locks.request(current?slotKey(current):key,()=>{if (id===serial) handle(action,keyboard);});
   } else handle(action,keyboard);
 }
 stage.addEventListener('click',e=>{
@@ -657,7 +676,8 @@ document.addEventListener('keydown',e=>{
   if (e.key==='Escape') {
     if(screen==='parent'&&planFilter.open){dispatch('planstats-close',true);return;}
     const back=screen==='lesson'?(trial?'galleryBack':'pause'):(screen==='confirm'||screen==='records')?'parent':screen==='team'?'growthBack':screen==='card'||(screen==='heroes'&&fromBook)?'gallery':'home';
-    if (screen!=='home') dispatch(back,true);
+    if(screen==='home')dispatch('title',true);
+    else if (screen!=='title') dispatch(back,true);
     return;
   }
   if (screen!=='lesson') return;
@@ -749,7 +769,12 @@ function redrawInPlace(control?:string,focusAction='') {
   if(control)document.getElementById(control)?.focus({preventScroll:true});
   window.scrollTo(0,y);
 }
-window.addEventListener('storage',e=>{if (e.key===key || e.key===null) fresh();});
+window.addEventListener('storage',e=>{
+  if(screen==='title'&&(e.key===null||e.key===key||slots.some(slot=>e.key===slotKey(slot)))){
+    const focused=(document.activeElement as HTMLElement|null)?.dataset.go;
+    render(focused??'');
+  }else if(current&&(e.key===slotKey(current)||e.key===null))fresh();
+});
 // A tablet can sit on home overnight. Update the displayed range when
 // the local date changes, without disturbing a problem already in progress.
 function refreshDate(){
@@ -765,7 +790,7 @@ function nextDay(){
   window.setTimeout(()=>{refreshDate();nextDay();},Math.max(100,date.getTime()-Date.now()));
 }
 nextDay();
-window.addEventListener('pageshow',()=>{fresh();refreshDate();});
+window.addEventListener('pageshow',()=>{if(screen==='title')render();else fresh();refreshDate();});
 window.addEventListener('focus',refreshDate);
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {silence();pauseLoops();}
@@ -779,7 +804,7 @@ function offlineStatus(message:string) {
   if (el) el.textContent=cache;
 }
 function primeTeam() {
-  if (motion(p.settings)) {
+  if (current&&motion(p.settings)) {
     primeSuit(p,p.hero);
     primeSuit(p,p.ally);
   }

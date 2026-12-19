@@ -26,7 +26,7 @@ export function soundSwitch(p:Player) {
   const on=p.settings.sound && p.settings.volume>0;
   return b('sound',svg(on?'speaker':'mute')+'おと '+(on?'オン':'オフ'),'sound',`aria-pressed="${on}"`);
 }
-export function home(p:Player,animated:boolean) {
+export function home(p:Player,animated:boolean,slot:number) {
   const active=continuation(p);
   const unit=trainee(p,p.hero)!,starCount=stars(unit);
   const star=actor(p.gear,p.hero,equipped(p,p.hero));
@@ -39,7 +39,7 @@ export function home(p:Player,animated:boolean) {
   const goal=complete?'ごほうび ゲット！':done?topic:`５もんで ${pass} ガチャけん！`;
   const team=ally?b('card-'+ally.id,portrait(ally.id,animated,false,'portrait',ally.gear)+`<span>おとも<b>${roster[ally.id][1]}</b></span>`,'companion '+rank(ally)):'';
   const primary=b('start',svg(!offerMix?'dice':'play')+startWords(p),'primary launch');
-  return `<section class="hero">
+  return `<nav class="profile-bar" aria-label="ぼうけんデータ">${b('title',svg('back')+'タイトルへ','quiet')}<span>ぼうけんデータ <strong>${slot}</strong></span></nav><section class="hero">
     <div class="scene">${reel(p.gear,animated,p.hero,equipped(p,p.hero))}${glow(starCount)}</div>
     <div class="homecopy">${logo}
       <div class="mission">
