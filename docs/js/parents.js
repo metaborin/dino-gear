@@ -144,7 +144,7 @@ export function parents(p, cache, previewId, previewTier, plan) {
      <p>「そだてる」では累計３個と６個で「しんか する！」ボタンが出ます。押すとコアが入り、進化します。レックスはジェット、ソーラーに、仲間はシルバー、ゴールドになります。開放済みの姿には「この すがたに する」でいつでも着替えられます。７個目からは１個につきスターが１つ増え、１個で青、３個で金、６個で虹色に輝きます。</p>
      <p>図鑑のカードにある出会いの式を１回目に自力で正解すると、チェックが付きます。</p>
      <p>ホームの「しゅやくを えらぶ」や、手に入れた仲間のカードで主役を交代できます。主役はホームとクリアの演出に登場します。「おともに する」で選んだ仲間は問題を解くときに登場します。主役、おとも、装備はそれぞれ別に保存されます。</p>
-     <p>１ブラウザーに１人分を保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>
+     <p>このブラウザーに、ぼうけんデータごとに保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>
      <p id="offline">${cache}</p>
      <div class="offline-extras">
        <h3>仲間の動画を端末に保存</h3>
@@ -152,14 +152,14 @@ export function parents(p, cache, previewId, previewTier, plan) {
        ${b('saveSuits', '仲間の動画をまとめて保存', 'secondary')}
        <p role="status" id="suit-status"></p>
      </div>
-     ${b('confirm', 'このブラウザーの記録を消す', 'delete')}
+     ${b('confirm', 'このぼうけんデータを消す', 'delete')}
     </section>
     ${b('home', 'ホーム', 'secondary')}
    </div>`;
 }
-export function confirmReset() {
+export function confirmReset(slot) {
     return statusBar('記録の削除', '', 'parent', '戻る') + `<div class="family danger">
-    <h2>ダイノギアの記録をすべて消しますか？</h2>
-    <p>このブラウザーの学習記録、途中の問題、仲間、装備、ガチャ券、コア、スター、設定がすべて消えます。元に戻せません。</p>
-    <div class="actions">${b('parent', 'やめる', 'primary')}${b('reset', 'すべて消す', 'delete')}</div></div>`;
+    <h2>ぼうけんデータ ${slot} を消しますか？</h2>
+    <p>選んだデータの学習記録、途中の問題、仲間、装備、ガチャ券、コア、スター、設定が消えます。他のぼうけんデータは消えません。元に戻せません。</p>
+    <div class="actions">${b('parent', 'やめる', 'primary')}${b('reset', 'データ ' + slot + ' を消す', 'delete')}</div></div>`;
 }
