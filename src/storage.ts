@@ -1,5 +1,5 @@
 import {answer, expression, levels, validProblem, type Result} from './math.js';
-import {clears, isClear, newPlayer, level, route, type Exercise, type Mission, type Player} from './session.js';
+import {clears, defaultSound, isClear, newPlayer, level, route, type Exercise, type Mission, type Player} from './session.js';
 import {goals,regionOf,regions,roster} from './islands.js';
 import {guide} from './hints.js';
 import {localDay,schoolLimit} from './calendar.js';
@@ -117,6 +117,7 @@ export function parse(raw: string): Player | undefined {
     const p:Player=data;
     if ((!ordered&&p.version!==3) || !int(p.revision) || !int(p.nextId) || !validStep(p.stage)) return;
     const v=p.settings;
+    if (v.sound===undefined) v.sound=defaultSound;
     if (p.mixClears!==undefined&&!int(p.mixClears))return;
     if (p.drillClears!==undefined&&!int(p.drillClears))return;
     if (p.study!==undefined&&!validStudy(p.study))return;

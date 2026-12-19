@@ -43,10 +43,12 @@ export type Player = {
   queue: Ticket[]; cards: Card[]; ally: number; hero: number; used: number; gear: number;
 };
 
+export const defaultSound=true;
+
 export function newPlayer(): Player {
   return {
     version:3, revision:0, nextId:1, days:[], stage:0, power:0, repeats:0, paused:[],
-    settings:{limit:levels.length-1, fixed:-1, sound:false, volume:50, motion:'system'},
+    settings:{limit:levels.length-1, fixed:-1, sound:defaultSound, volume:50, motion:'system'},
     streak:levels.map(()=>0), visits:levels.map(()=>0),
     reviews:[], reports:[], queue:[], cards:[], ally:-1, hero:-1, used:0, gear:0
   };
