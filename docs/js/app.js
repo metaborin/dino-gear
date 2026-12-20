@@ -1,7 +1,7 @@
-import { actor, rarities, rarity, regionOf, regions, roster } from './islands.js';
+import { actor, rarities, rarity, regionOf, regions, roster, zones } from './islands.js';
 import { reading } from './math.js';
 import { localDay } from './calendar.js';
-import { advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, newPlayer, equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear } from './session.js';
+import { advance, canShowForm, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, newPlayer, equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear } from './session.js';
 import { cacheButton, primeSuit, saveSuits, workers } from './filmCache.js';
 import { SaveSlots, slots, slotKey, key } from './storage.js';
 import { titleScreen } from './title.js';
@@ -764,7 +764,7 @@ function handle(action, keyboard = false) {
             break;
         }
         case 'form':
-            if (screen !== 'growth' || !['0', '1', '2'].includes(arg))
+            if (screen !== 'growth' || !canShowForm(p, trainingId, Number(arg)))
                 return;
             gear = Number(arg);
             render(keyboard ? action : '');
@@ -783,8 +783,7 @@ function handle(action, keyboard = false) {
             break;
         }
         case 'replayEquip': {
-            const unit = trainee(p, trainingId);
-            if (screen !== 'growth' || !unit || !gear || gear > level(unit))
+            if (screen !== 'growth' || !gear || !canShowForm(p, trainingId, gear))
                 return;
             showFilm('equip', trainingId < 0 ? gear : trainingId, p.settings, () => moveLock(0), false, trainingId < 0 ? 0 : gear);
             break;
@@ -880,11 +879,11 @@ function handle(action, keyboard = false) {
             break;
         case 'audition':
         case 'trySuit':
-            if (screen === 'parent' && (cmd === 'audition' || previewTier > 0))
+            if (screen === 'parent' && canShowForm(p, previewId, previewTier) && (cmd === 'audition' || previewTier > 0))
                 showFilm(cmd === 'audition' ? 'buddy' : 'equip', previewId, p.settings, () => moveLock(0), true, previewTier);
             break;
-        case 'preview':
-            // Previews never spend a ticket or change the current gear.
+        case 'preview': {
+            // Recheck the active save at playback, including stale controls.
             if (screen !== 'parent')
                 return;
             if (arg === 'pod') {
@@ -896,9 +895,15 @@ function handle(action, keyboard = false) {
                         moveLock(0);
                     }, true, rank);
             }
-            else
-                showFilm(arg, Number(item), p.settings, () => moveLock(0), true);
+            else {
+                const index = Number(item);
+                const rescue = arg === 'rescue' && !!zones[index];
+                const rex = (arg === 'roar' || arg === 'equip' && index > 0) && canShowForm(p, -1, index);
+                if (rescue || rex)
+                    showFilm(arg, index, p.settings, () => moveLock(0), true);
+            }
             break;
+        }
         case 'reset':
             if (screen !== 'confirm' || !book)
                 return;
@@ -1033,14 +1038,16 @@ stage.addEventListener('change', e => {
     const value = Number(el.value), s = p.settings;
     switch (el.id) {
         case 'buddy':
-            if (roster[value])
+            if (roster[value] && value !== previewId) {
                 previewId = value;
+                previewTier = 0;
+                redrawInPlace(el.id);
+            }
             return;
         case 'suit':
-            if ([0, 1, 2].includes(value)) {
-                previewTier = value;
-                stage.querySelector('[data-go="trySuit"]').disabled = !value;
-            }
+            previewTier = canShowForm(p, previewId, value) ? value : 0;
+            el.value = String(previewTier);
+            stage.querySelector('[data-go="trySuit"]').disabled = !previewTier;
             return;
         case 'limit':
             s.limit = value;

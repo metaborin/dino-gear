@@ -23,9 +23,17 @@ export const cores = (unit) => unit.power - unit.used;
 export const getCard = (p, id = p.ally) => p.cards.find(c => c.id === id);
 export const trainee = (p, id) => id === -1 ? p : Number.isInteger(id) ? getCard(p, id) : undefined;
 export const equipped = (p, id) => trainee(p, id)?.gear ?? 0;
+// Only cores already spent on this dinosaur unlock its evolved forms.
+// The family sound sampler also offers the base form of uncollected friends.
+export function canShowForm(p, id, tier) {
+    if (!Number.isInteger(id) || id < -1 || id >= roster.length || !Number.isInteger(tier) || tier < 0)
+        return false;
+    const unit = trainee(p, id);
+    return tier === 0 || (!!unit && tier <= level(unit));
+}
 export function wear(p, id, gear) {
     const unit = trainee(p, id);
-    if (!unit || !Number.isInteger(gear) || gear < 0 || gear > level(unit))
+    if (!unit || !canShowForm(p, id, gear))
         return false;
     unit.gear = gear;
     return true;

@@ -176,10 +176,14 @@ test('ready evolutions appear before unused cores without changing a single stor
   assert.deepEqual(order,['growth-35','growth-20','growth-rex','growth-0','growth-1']);
   assert.deepEqual(before,p);
 });
-test('training distinguishes stored cores, a locked preview, usable gear and the next evolution',()=>{
+test('training keeps unseen forms secret and counts banked cores before evolution',()=>{
   const p=newPlayer();
   assert.ok(actions(growth(p,0,false)).includes('start'));
-  assert.match(growth(p,2,false),/この すがたまで あと 6こ/);
+  const fresh=growth(p,2,false);
+  assert.match(fresh,/コア 3こで しんか　あと 3こ/);
+  assert.match(fresh,/コア 6こで しんか　あと 6こ/);
+  assert.deepEqual(actions(fresh).filter(a=>a.startsWith('form-')),['form-0']);
+  assert.doesNotMatch(fresh+howto(p),/みほん|ジェットレックス|ソーラーレックス|media\/(jet|solar)/);
   for(let i=0;i<3;i++){
     start(p,undefined,random);
     for(let k=0;k<5;k++){solve(p);advance(p,random)}
@@ -188,9 +192,14 @@ test('training distinguishes stored cores, a locked preview, usable gear and the
     assert.ok(view.includes('もっている コア '+(i+1)+'こ'));
   }
   const later=growth(p,2,false);
-  assert.match(later,/この すがたまで あと 3こ/);
-  assert.ok(!actions(later).includes('charge'));
+  assert.match(later,/コア 6こで しんか　あと 3こ/);
+  assert.ok(actions(later).includes('charge'));
+  assert.doesNotMatch(later,/ジェット|ソーラー|media\/(jet|solar)|form-[12]|replayEquip/);
   assert.deepEqual(charge(p),[1]);
+  const evolved=growth(p,2,true);
+  assert.match(evolved,/form-1/);
+  assert.match(evolved,/jet-idle\.mp4/);
+  assert.doesNotMatch(evolved,/ソーラー|media\/solar|form-2/);
   assert.ok(actions(growth(p,0,false)).includes('wear'));
   const c=drawId(p,0);
   const choices=()=>actions(detail(p,c.id,true,false));

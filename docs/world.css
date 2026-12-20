@@ -120,7 +120,7 @@ img,video{display:block;user-select:none;-webkit-user-select:none;pointer-events
 .dock-item,.choice{border-radius:11px;overflow:hidden;
   border:1px solid #426782;background:linear-gradient(115deg,#25435f,#102339 86%);
   flex:1;min-width:0;text-align:left;justify-content:flex-start;position:relative;gap:1.05cqw}
-.dock-item:hover,.choice:hover{border-color:var(--blue)}
+.dock-item:hover,.choice:enabled:hover{border-color:var(--blue)}
 .dock-item.ready{border-color:#f9cc5f;box-shadow:inset 0 0 15px #ffbe3822}
 .dock-item.ready small{color:#ffda75}
 .dock-item>img,.fan{width:41%;height:10.35cqw;min-height:89px;flex:none;object-fit:cover;
@@ -161,7 +161,6 @@ img,video{display:block;user-select:none;-webkit-user-select:none;pointer-events
 .evolution{height:36.3cqw}
 .evolution h2{font-size:max(29px,3.37cqw);line-height:1.34;margin:.14em 0 0}
 .evolution p,.cores b{font-size:max(17px,1.7cqw);color:#d5ecfe;text-shadow:0 2px 3px #001123}
-.evolution.preview .backdrop{filter:saturate(.65) brightness(.76)}
 .cores{margin:2cqw 0}
 .cores .meter,.trips .meter{width:25cqw;margin:.3em 0 .7em .16em;gap:2%}
 .cores .meter i,.trips .meter i{height:max(12px,1.14cqw)}
@@ -703,6 +702,15 @@ blockquote{color:#fff2b1;font-size:max(20px,2.02cqw);margin:1.3em 0}
 
 .suit-thumb{width:39%;flex:none;overflow:hidden;position:relative;display:block;align-self:stretch;
  min-height:max(73px,8.65cqw);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.choice.secret-form{background:linear-gradient(115deg,#18344d,#0c1c31);color:#c4dced;border-color:#385973;opacity:1}
+.secret-form .secret-art{display:grid;place-items:center;color:#90bfdc;
+  background:radial-gradient(ellipse,#38698c66,transparent 74%),
+    repeating-linear-gradient(120deg,#b5e3ff08 0 2px,transparent 2px 9px)}
+.secret-art svg{position:absolute;width:78%;height:78%;filter:drop-shadow(0 2px 3px #041526)}
+.secret-form small{color:#a9d4eb}
+.secret-form.ready{border-color:#d5a843;background:linear-gradient(120deg,#43361c,#192338);color:#ffeca3}
+.secret-form.ready .secret-art,.secret-form.ready small{color:#ffda6e}
+.secret-form.ready .secret-art svg{filter:drop-shadow(0 0 5px #ffa32b60)}
 .suit-thumb img.fitted{width:100%;height:100%;position:absolute;inset:0;object-position:94% 34%;mask-image:none}
 @media(max-width:559px),(max-width:900px) and (orientation:portrait){
  .choice .suit-thumb{width:100%;height:19cqw;min-height:0;mask-image:none}

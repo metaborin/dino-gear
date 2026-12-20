@@ -1,8 +1,8 @@
-import {actor,rarities,rarity,regionOf,regions,roster} from './islands.js';
+import {actor,rarities,rarity,regionOf,regions,roster,zones} from './islands.js';
 import {reading} from './math.js';
 import {localDay} from './calendar.js';
 import {
-  advance, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, level, newPlayer,
+  advance, canShowForm, charge, chooseRegion, cores, draw, exercise, getCard, hint, isClear, newPlayer,
   equipped, nextRegion, repeatSet, resume, reviewCard, setHero, start, startDrill, startMix, startToday, startUnit, submit, trainee, typeNumber, wear, type Exercise
 } from './session.js';
 import {cacheButton,primeSuit,saveSuits,workers} from './filmCache.js';
@@ -24,7 +24,7 @@ import {initialPlanFilter} from './planView.js';
 import {helpVoice,howto} from './path.js';
 import {confirmReset, parents} from './parents.js';
 import {fx, readAloud, silence, stopSpeech, unlock} from './sound.js';
-import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops, type Film} from './cinema.js';
+import {discardLoops, interrupt, motion, pauseLoops, playing, reduced, release, resumeLoops, showFilm, startLoops} from './cinema.js';
 
 type Screen='title'|'help'|'units'|'records'|'review'|'home'|'lesson'|'result'|'rest'|'growth'|'team'|'hangar'|'book'|'heroes'|'card'|'new'|'parent'|'confirm';
 const stage=document.querySelector<HTMLElement>('#stage')!;
@@ -545,7 +545,7 @@ function handle(action:string,keyboard=false) {
       go('growth');break;
     }
     case 'form':
-      if (screen!=='growth'||!['0','1','2'].includes(arg)) return;
+      if (screen!=='growth'||!canShowForm(p,trainingId,Number(arg)))return;
       gear=Number(arg);render(keyboard?action:'');break;
     case 'charge': {
       const unit=trainee(p,trainingId);
@@ -558,8 +558,7 @@ function handle(action:string,keyboard=false) {
       break;
     }
     case 'replayEquip': {
-      const unit=trainee(p,trainingId);
-      if (screen!=='growth'||!unit||!gear||gear>level(unit)) return;
+      if (screen!=='growth'||!gear||!canShowForm(p,trainingId,gear))return;
       showFilm('equip',trainingId<0?gear:trainingId,p.settings,()=>moveLock(0),false,trainingId<0?0:gear);
       break;
     }
@@ -617,11 +616,11 @@ function handle(action:string,keyboard=false) {
       document.getElementById(arg)?.scrollIntoView({behavior:motion(p.settings)?'smooth':'auto'});break;
     case 'saveSuits': if (screen==='parent') saveSuits();break;
     case 'audition': case 'trySuit':
-      if (screen==='parent' && (cmd==='audition'||previewTier>0))
+      if (screen==='parent'&&canShowForm(p,previewId,previewTier)&&(cmd==='audition'||previewTier>0))
         showFilm(cmd==='audition'?'buddy':'equip',previewId,p.settings,()=>moveLock(0),true,previewTier);
       break;
-    case 'preview':
-      // Previews never spend a ticket or change the current gear.
+    case 'preview': {
+      // Recheck the active save at playback, including stale controls.
       if (screen!=='parent')return;
       if (arg==='pod') {
         const rank=Number(item);
@@ -629,8 +628,14 @@ function handle(action:string,keyboard=false) {
           if(rank)fx('rare',p.settings,0,rank);
           moveLock(0);
         },true,rank);
-      } else showFilm(arg as Film,Number(item),p.settings,()=>moveLock(0),true);
+      } else {
+        const index=Number(item);
+        const rescue=arg==='rescue'&&!!zones[index];
+        const rex=(arg==='roar'||arg==='equip'&&index>0)&&canShowForm(p,-1,index);
+        if(rescue||rex)showFilm(arg,index,p.settings,()=>moveLock(0),true);
+      }
       break;
+    }
     case 'reset':
       if (screen!=='confirm'||!book) return;
       book.reset();
@@ -729,12 +734,17 @@ stage.addEventListener('change',e=>{
   if (screen!=='parent'||!fresh()) return;
   const value=Number(el.value),s=p.settings;
   switch (el.id) {
-    case 'buddy': if (roster[value]) previewId=value;return;
-    case 'suit':
-      if ([0,1,2].includes(value)) {
-        previewTier=value;
-        stage.querySelector<HTMLButtonElement>('[data-go="trySuit"]')!.disabled=!value;
+    case 'buddy':
+      if(roster[value]&&value!==previewId){
+        previewId=value;
+        previewTier=0;
+        redrawInPlace(el.id);
       }
+      return;
+    case 'suit':
+      previewTier=canShowForm(p,previewId,value)?value:0;
+      el.value=String(previewTier);
+      stage.querySelector<HTMLButtonElement>('[data-go="trySuit"]')!.disabled=!previewTier;
       return;
     case 'limit':
       s.limit=value;

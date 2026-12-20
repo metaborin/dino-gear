@@ -8,7 +8,7 @@ import {weeklyReview} from './week.js';
 import {weekPanel} from './weekView.js';
 import type {PlanFilter} from './planView.js';
 import {weeklyAdvice} from './adviceView.js';
-import {byDate,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
+import {byDate,canShowForm,clears,focus,isClear,nextReview,stats,type Player} from './session.js';
 import {suggestion} from './hints.js';
 import {button as b,image,pad,statusBar,svg} from './ui.js';
 
@@ -63,6 +63,9 @@ function schedule(p:Player,day:string) {
 }
 export function parents(p:Player,cache:string,previewId:number,previewTier:number,plan?:PlanFilter) {
   const {settings:v,active,reports}=p;
+  const rexForms=forms.filter((_,i)=>canShowForm(p,-1,i));
+  const buddyForms=grades.filter((_,i)=>canShowForm(p,previewId,i));
+  const tier=canShowForm(p,previewId,previewTier)?previewTier:0;
   const latest=reports[0],review=nextReview(p);
   const pending=active&&!isClear(active)?[active,...p.paused]:p.paused;
   const day=localDay(),n=focus(p,day);
@@ -118,26 +121,26 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
      </div>
      <p>「あそびかた」では計算、ガチャ、進化を絵で説明します。計算中の「ヒント」は絵全体を押して使えます。間違えたときも同じ図が出ます。２回間違えたときや「おてほん」を選んだときは、解き方を１つずつ見直せます。</p>
      <p>「きく」は効果音がオフでも使えます。端末に日本語の音声がない場合は、かなで表示します。</p>
-     <h3>演出を試す</h3><p>この欄では動きの設定にかかわらず再生します。チケットや学習記録、装備は変わりません。</p>
+     <h3>演出を試す</h3><p>進化後の姿と演出は、この冒険データでその恐竜を進化させると見られます。ここでは動きの設定にかかわらず再生します。チケットや学習記録、装備は変わりません。</p>
      <div class="clips">
-       ${forms.map((f,i)=>b('preview-roar-'+i,image(f[4])+svg('play')+f[0]+'の咆哮')).join('')}
-       ${[1,2].map(i=>b('preview-equip-'+i,image(forms[i][4])+svg('play')+forms[i][0]+'に進化')).join('')}
+       ${rexForms.map((f,i)=>b('preview-roar-'+i,image(f[4])+svg('play')+f[0]+'の咆哮')).join('')}
+       ${rexForms.map((f,i)=>i?b('preview-equip-'+i,image(f[4])+svg('play')+f[0]+'に進化'):'').join('')}
      </div>
      <h3>ガチャの開封演出</h3>
      <p>どれも同じオレンジ色から始まります。レアは青、スーパーレアは青から紫、レジェンドはさらに金へと変わります。抽選は１回だけです。演出を飛ばしても結果は変わりません。</p>
      <div class="clips pods">${rarities.map((r,i)=>b('preview-pod-'+i,image('pod'+(i?'-'+r.key:''))+svg('play')+r.name,'rank'+i)).join('')}</div>
      <h3>仲間の動きと鳴き声・進化</h3>
-     <p>まだ出会っていない仲間も、ここで試せます。${v.sound&&v.volume?'':'声を聞くには「効果音と恐竜の声」をオンにして音量を上げてください。'}</p>
+     <p>まだ出会っていない仲間も、最初の姿で鳴き声を試せます。${v.sound&&v.volume?'':'声を聞くには「効果音と恐竜の声」をオンにして音量を上げてください。'}</p>
      <div class="settings preview-buddy"><label>仲間を選ぶ<select id="buddy">
        ${regions.map((zone,z)=>`<optgroup label="${zone}">${members(z).map(i=>
          `<option value="${i}" ${i===previewId?'selected':''}>${pad(i+1)}　${roster[i][0]}（${rarities[rarity[i]].name}）</option>`).join('')}</optgroup>`).join('')}
      </select></label>
-     <label>装備を選ぶ<select id="suit">${grades.map((grade,i)=>`<option value="${i}" ${i===previewTier?'selected':''}>${grade}${i?'装備':'姿'}</option>`).join('')}</select></label>
+     <label>姿を選ぶ<select id="suit"${buddyForms.length===1?' disabled':''}>${buddyForms.map((grade,i)=>`<option value="${i}" ${i===tier?'selected':''}>${grade}${i?'装備':'姿'}</option>`).join('')}</select></label>
      <div class="preview-buttons">
        ${b('audition',svg('play')+'鳴き声を再生','secondary')}
-       ${b('trySuit',svg('bolt')+'進化を再生','secondary',previewTier?'':'disabled')}
+       ${b('trySuit',svg('bolt')+'進化を再生','secondary',tier?'':'disabled')}
      </div></div>
-     <p>シルバーまたはゴールドを選ぶと、装備が付く様子を再生できます。試しても図鑑やコアの数は変わりません。</p>
+     <p>進化済みの姿を選ぶと、進化する場面をもう一度見られます。図鑑やコアの数は変わりません。</p>
      <h3>救助の場面</h3>
      <div class="clips">${zones.map((name,i)=>b('preview-rescue-'+i,image('zone'+i)+svg('play')+name)).join('')}</div>
     </section>
@@ -147,7 +150,7 @@ export function parents(p:Player,cache:string,previewId:number,previewTier:numbe
      <p>５問目の時点で主役と「おとも」の仲間も専用コアを各１個受け取ります。同じ仲間が兼任するときは１個です。「おとも」で参加した回数が３回で銀、６回で金のカード枠になります。これまでの参加日数はそのまま回数に引き継ぎます。</p>
      <p>ガチャでは６つの地域から好きな場所を選べます。仲間は各６体、合計36体です。通常はノーマル56％（２体が各28％）、レア30％（２体が各15％）、スーパーレア10％（１体）、レジェンド４％（１体）です。レア度によって開封時の映像と音が変わります。育成に必要なコア数は同じです。</p>
      <p>同じ仲間が出ると、その仲間のコアが２個増えます。最初の出会いの式や装備も残ります。重複が続けて２回出た次は、まだそろっていない地域を選び、未入手の仲間だけに絞って同じ比率で抽選します。残り１体なら必ず出ます。全員がそろうと、選んだ地域の誰かに毎回コアが２個入ります。</p>
-     <p>「そだてる」では累計３個と６個で「しんか する！」ボタンが出ます。押すとコアが入り、進化します。レックスはジェット、ソーラーに、仲間はシルバー、ゴールドになります。開放済みの姿には「この すがたに する」でいつでも着替えられます。７個目からは１個につきスターが１つ増え、１個で青、３個で金、６個で虹色に輝きます。</p>
+     <p>「そだてる」では累計３個と６個で「しんか する！」ボタンが出ます。押すとコアが入り、進化します。進化するまでは姿と名前が「ひみつ」です。開放済みの姿には「この すがたに する」でいつでも着替えられます。７個目からは１個につきスターが１つ増え、１個で青、３個で金、６個で虹色に輝きます。</p>
      <p>図鑑のカードにある出会いの式を１回目に自力で正解すると、チェックが付きます。</p>
      <p>ホームの「しゅやくを えらぶ」や、手に入れた仲間のカードで主役を交代できます。主役はホームとクリアの演出に登場します。「おともに する」で選んだ仲間は問題を解くときに登場します。主役、おとも、装備はそれぞれ別に保存されます。</p>
      <p>このブラウザーに、ぼうけんデータごとに保存します。端末やブラウザーの変更、サイトデータの削除では引き継げません。アプリから学習記録をサーバーに送ることはありません。</p>

@@ -1,5 +1,5 @@
 import {actor,forms,grades,rarities,rarity,regionSize,roster} from './islands.js';
-import {cores,level,stars,trainee,type Card,type Player} from './session.js';
+import {canShowForm,cores,level,stars,trainee,type Card,type Player} from './session.js';
 import {button as b,claw,core,face,glow,image,meter,reel,sparkles,starBadge,statusBar,svg} from './ui.js';
 import {startWords} from './path.js';
 
@@ -55,43 +55,58 @@ export function team(p:Player,selected:number,filter=-1) {
    </section>`;
 }
 
-// All three poses can be inspected. Spending cores and wearing a suit are
-// separate actions. Previewing a locked form never updates the notebook.
-export function growth(p:Player,show:number,animated:boolean,placed=false,id=-1) {
+// No dinosaur artwork (even a silhouette) in a locked slot.
+function secretForm(tier:number,power:number){
+  const left=tier*3-power;
+  const state=left>0?'あと '+left+'こ':'しんか できる';
+  return `<button type="button" disabled class="choice secret-form${left<=0?' ready':''}"
+    aria-label="ひみつの すがた　コア ${tier*3}こで しんか　${left>0?state:'コアが そろったよ'}">
+    <span class="suit-thumb secret-art" aria-hidden="true">
+      <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-linejoin="round">
+        <path d="M40 3 72 21V59L40 77 8 59V21Z" stroke-opacity=".4" stroke-width="1.8"/>
+        <path d="M40 9 66 24V56L40 71 14 56V24Z" fill="#0a213a" stroke-width="2.6"/>
+        <path d="M20 29V24L34 16M60 51V56L46 64" stroke-width="3"/>
+        <path d="M30 32C30 19 51 19 51 31C51 40 40 38 40 46" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="40" cy="56" r="4" fill="currentColor" stroke="none"/>
+      </svg>
+    </span>
+    <span><b>ひみつ</b><small>${left>0?svg('lock'):svg('bolt')}${state}</small></span>
+  </button>`;
+}
+
+export function growth(p:Player,requested:number,animated:boolean,placed=false,id=-1) {
   const unit=trainee(p,id);
   if (!unit) return team(p,-1);
-  const suit=actor(show,id,show),unlocked=level(unit),open=show<=unlocked;
+  // A stale selection must not load a locked poster, name, or movie.
+  const show=canShowForm(p,id,requested)?requested:unit.gear;
+  const suit=actor(show,id,show),unlocked=level(unit);
   const pending=cores(unit),used=unit.used,wearing=unit.gear===show;
   const buddy=id>=0,active=!buddy||p.hero===id||p.ally===id;
   const ready=canEvolve(unit);
   const count=stars(unit),extra=Math.max(0,unit.power-6)-count;
-  const label=!open?'みほん　コア '+show*3+'こで しんか':wearing?'いまの すがた':buddy?grades[show]+' そうび':forms[show][1];
+  const label=wearing?'いまの すがた':buddy?grades[show]+' そうび':forms[show][1];
   const next=count<1?'コア １こで スター！':count<3?'あと '+(3-count)+'こで きんの ひかり':
     count<6?'あと '+(6-count)+'こで にじの ひかり':'にじの ひかり！';
-  // Keep the preview's requirement and action about the same suit. Stored
-  // cores count toward it, even before they are inserted.
-  const previewNeed=!open&&unit.power<show*3;
-  const changing=open&&!wearing;
-  const canUse=pending>0&&!previewNeed&&!changing;
+  const changing=!wearing;
+  const canUse=pending>0&&!changing;
   const change=!active&&!canUse&&!changing;
-  const missing=(previewNeed?show:unlocked+1)*3-unit.power;
-  const upgrade=Math.min(2,Math.floor(unit.power/3));
+  const missing=(unlocked+1)*3-unit.power;
   const explanation=changing?'すきな ときに かえられるよ。':
-    previewNeed?'この すがたまで あと '+missing+'こ！':
-    canUse?ready?(buddy?grades[upgrade]:forms[upgrade][0])+'に しんか できるよ！':
+    canUse?ready?'コアが そろったよ！':
       extra?'コア '+pending+'こで スター ＋'+extra:'いれると あと '+missing+'こで しんか！':
     change?'しゅやくか おともに して、５もん とこう！':
     used>=6?next:placed?'コアを いれたよ！　あと '+missing+'こで しんか！':
       'あと '+missing+'こで しんか！　５もんで １こ';
   const choices=[0,1,2].map(i=>{
-    const pose=actor(i,id,i),locked=i>unlocked;
-    const state=locked?svg('lock')+'コア '+i*3+'こ':i===unit.gear?'いまの すがた':'つかえる';
+    if(i>unlocked)return secretForm(i,unit.power);
+    const pose=actor(i,id,i);
+    const state=i===unit.gear?'いまの すがた':'つかえる';
     return b('form-'+i,(buddy?'<span class="suit-thumb">'+image(pose.file,'','fitted')+'</span>':image(pose.file))+
       `<span><b>${buddy?grades[i]:pose.name}</b><small>${state}</small></span>`,
       'choice grade'+i+(show===i?' selected':''),
-      `aria-label="${buddy?grades[i]+'　':''}${pose.name}　${locked?'コア '+i*3+'こ':state}" aria-pressed="${show===i}"`);
+      `aria-label="${buddy?grades[i]+'　':''}${pose.name}　${state}" aria-pressed="${show===i}"`);
   }).join('');
-  const play=open&&show>0&&animated?b('replayEquip',svg('replay')+'しんかを みる','replay'):'';
+  const play=show>0&&animated?b('replayEquip',svg('replay')+'しんかを みる','replay'):'';
   const controls=changing?b('wear','この すがたに する','primary'):
     canUse?b('charge',core+(ready?'しんか する！':used>=6?'スターに する':'コアを いれる'),'primary'):
     change?b('hero-'+id,svg('crown')+'しゅやくに する','primary'):
@@ -99,10 +114,10 @@ export function growth(p:Player,show:number,animated:boolean,placed=false,id=-1)
   const stock=count&&!pending?starBadge(count):
     `<span class="stock" role="img" aria-label="もっている コア ${pending}こ">${core} ${pending}こ</span>`;
   return statusBar(short(id)+'を そだてる',stock)+`
-   <section class="hero evolution ${open?'':'preview'} ${buddy?'suit grade'+show:''}">
-    <div class="scene">${reel(show,animated&&open,id,show)}${glow(count)}</div>
+   <section class="hero evolution ${buddy?'suit grade'+show:''}">
+    <div class="scene">${reel(show,animated,id,show)}${glow(count)}</div>
     <div class="homecopy">
-     <div class="location">${open?claw:svg('lock')}${label}</div>
+     <div class="location">${claw}${label}</div>
      <h2>${suit.name}</h2><p>${suit.ability}</p>
      <div class="cores ${placed?'powerup':''}">
        ${used>=6?`<div class="star-total">${count?starBadge(count)+'スター':'フルそうび！'}${placed&&count?sparkles(16):''}</div>`:meter(used,6,pending)}

@@ -1,5 +1,5 @@
 import { range } from './math.js';
-import { byDate, continuation, isClear } from './session.js';
+import { byDate, continuation, equipped, isClear } from './session.js';
 import { button as b, core, face, image, pass, statusBar, svg } from './ui.js';
 export function path(completed, current = true, animate = false) {
     const marked = range(5).map(n => {
@@ -25,7 +25,7 @@ export function howto(p) {
     <section class="instructions">
       <ol>${card(1, `<span class="sample-sum" role="img" aria-label="２ たす １ は ３"><i>●</i><i>●</i><i>◆</i><b>２＋１＝３</b></span>`, 'けいさん しよう！', 'おまかせで ５もん。<br>こまったら ' + svg('bulb') + ' ヒント！')}
       ${card(2, pass + svg('next') + image('pod'), 'ガチャを ひこう！', 'ガチャけん １まいで<br>なかまに あえるよ。')}
-      ${card(3, core + svg('next') + face(-1, 1), 'そだてよう！', '５もんで コア １こ。<br>３こで しんか。<br>６こで また しんか！')}</ol>
+      ${card(3, core + svg('next') + face(p.hero, p.gear, equipped(p, p.hero)), 'そだてよう！', '５もんで コア １こ。<br>３こで しんか。<br>６こで また しんか！')}</ol>
       <p class="extra-tip">${svg('calendar')}きょうのふくしゅうで おすすめの ５もん！</p>
       <p class="extra-tip">${svg('pause')}「やすむ」の あとは「つづきから」</p>
       ${p.cards.length ? `<p class="extra-tip">${svg('crown')} しゅやくは ホーム　${svg('pair')} おともは けいさん</p>` : ''}

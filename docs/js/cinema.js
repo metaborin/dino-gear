@@ -76,12 +76,23 @@ export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
     video.playsInline = true;
     video.disablePictureInPicture = true;
     const stillName = pod ? 'pod' : rescue ? 'zone' + gear : file;
-    video.poster = './media/' + (fitting ? actor(0, gear, tier - 1).file : stillName) + '.webp';
+    // The poster can be visible before the first frame on a slow connection.
+    const poster = kind !== 'equip' ? stillName : fitting ? actor(0, gear, tier - 1).file : actor(gear - 1).file;
+    video.poster = './media/' + poster + '.webp';
     const src = pod ? podFile(tier) : rescue ? stillName : file + '-' + (buddy ? 'roar' : kind);
     video.src = './media/' + src + '.mp4';
     dialog.className = kind + (pod ? ' rank0' : fitting ? ' buddy' : '');
     panel.replaceChildren(video);
-    caption.innerHTML = rescue ? zones[gear] : pod ? podTitle(-1) : cries ? name + ' <span>' + cry + '</span>' : name + '<span>に しんか！</span>';
+    caption.innerHTML = rescue ? zones[gear] : pod ? podTitle(-1) : cries ? name + ' <span>' + cry + '</span>' : 'しんかちゅう…';
+    const reveal = () => {
+        video.ontimeupdate = null;
+        caption.innerHTML = name + '<span>に しんか！</span>';
+    };
+    if (kind === 'equip')
+        video.ontimeupdate = () => {
+            if (active && video.currentTime >= video.duration * .55)
+                reveal();
+        };
     skip.innerHTML = 'とばす' + svg('next');
     dialog.showModal();
     let phase = -1, opened = false, frame = 0, fallback = 0;
@@ -127,13 +138,14 @@ export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
         clearTimeout(timeout);
         clearTimeout(fallback);
         cancelAnimationFrame(frame);
-        video.onended = video.onerror = video.onplaying = null;
+        video.onended = video.onerror = video.onplaying = video.ontimeupdate = null;
         video.pause();
         video.removeAttribute('src');
         video.load();
         panel.replaceChildren();
         silence();
         dialog.close();
+        caption.replaceChildren();
         if (!cancel)
             then();
         if (!playing())
@@ -148,6 +160,8 @@ export function showFilm(kind, gear, s, then, preview = false, tier = 0) {
         video.onerror = video.onended = video.onplaying = null;
         video.pause();
         if (!pod) {
+            if (kind === 'equip')
+                reveal();
             panel.innerHTML = `<img src="./media/${stillName}.webp" alt="">`;
             fallback = window.setTimeout(() => finish(), 2430);
             return;
